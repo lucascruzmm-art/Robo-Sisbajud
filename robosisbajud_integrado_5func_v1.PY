@@ -629,8 +629,19 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         pagina=self.localizar_cadastro_nativo()
         if pagina is None:
             return None
+        referencia=getattr(self,'_salvar_visual_referencia',None)
+        if referencia is not None and referencia[0]==pagina:
+            from estado_salvar import estado_visual
+            _,caixa,antes=referencia
+            atual=self.pg.screenshot(region=tuple(caixa))
+            estado=estado_visual(antes,atual)
+            if estado is not None:
+                return (0,caixa,estado)
         from peticoes_sigilosas.cadastro_adaptativo import botao, salvar_acessivel
-        acessivel = salvar_acessivel(pagina)
+        acessivel=None
+        if not getattr(self,'_salvar_uia_indisponivel',False):
+            acessivel=salvar_acessivel(pagina)
+            if acessivel is None:self._salvar_uia_indisponivel=True
         if acessivel is not None:
             return acessivel
         nativo=botao(self,pagina,'Salvar')
@@ -674,6 +685,13 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
                 raise atalhos.BotaoDesabilitado('Petição/protocolo/Sigilo externo não conferidos; Salvar não enviado.')
             nativo=self.salvar_nativo()
             if nativo is not None and not nativo[2]:raise atalhos.BotaoDesabilitado('Salvar da petição está desabilitado.')
+        def registrar_referencia(caixa):
+            if chave=='salvar' and caixa is not None and callable(getattr(self.pg,'screenshot',None)):
+                from PIL import Image
+                imagem=self.pg.screenshot(region=tuple(caixa))
+                if isinstance(imagem,Image.Image):
+                    self._salvar_visual_referencia=(pagina,caixa,imagem)
+            return caixa
         def buscar():
             conferir_peticao()
             from peticoes_sigilosas.cadastro_adaptativo import botao
@@ -683,8 +701,8 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
                 if not nativo[3]:
                     self.log('Rodapé fora da área acessível; '+nome+' por Alt+'+('S' if chave=='salvar' else 'F')+'.')
                     return None
-                return nativo[1]
-            return self.localizar(chave,tempo=0 if chave=='fechar' and getattr(self,'_fechar_cadastro_imediato',False) else 1,opcional=True)
+                return registrar_referencia(nativo[1])
+            return registrar_referencia(self.localizar(chave,tempo=0 if chave=='fechar' and getattr(self,'_fechar_cadastro_imediato',False) else 1,opcional=True))
         def validar(caixa):
             self.contexto((int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2)));return True
         def antes(via):
@@ -706,6 +724,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         identidade=self.linha()
         self._alvo_salvar_peticao=(protocolo,identidade)
         self._salvou_por_alt_s=False
+        self._salvar_visual_referencia=None
         self._salvar_inativo_confirmado=False
         try:
             resultado=super().salvar(protocolo)
@@ -1015,7 +1034,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # não uma afirmação de que o título da página é Visualização de Autos.
         self.memorizar_autos(pagina,rotulo)
         self.log('Juntada confirmada; continuar sigilo e liberação na própria Digitalização, sem Fluxo/F12.')
-        self.atualizar_processo_apos_peticoes(registro)
+        # Reconsulta somente ao retornar do cadastro de petições.
 
     def reconstruir_navegacao(self):
         """Fecha apenas páginas conhecidas; a ação pendente fará a nova consulta."""

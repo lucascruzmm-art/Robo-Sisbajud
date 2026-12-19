@@ -30,7 +30,7 @@ try:
  x.preparar_documentos_na_digitalizacao({'processo':'1500018-07.2019.8.26.0090'})
  assert x._origem_documentos=='digitalizacao' and x.autos_hwnd==pagina and x.autos_iniciados
  assert x.identificar_arvore_superior_agora()[0]==tree
- x.atualizar_processo_apos_peticoes.assert_called_once()
+ x.atualizar_processo_apos_peticoes.assert_not_called()
  x.fechar_digitalizacao()
  assert contador==[1] and not w.IsWindow(pagina) and root.winfo_exists()
  assert x.autos_hwnd is None and x._origem_documentos is None and x.tela_atual=='principal'
