@@ -651,6 +651,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         if chave=='salvar':
             nativo=self.salvar_nativo()
             if nativo is not None:
+                if not nativo[2]:self._salvar_inativo_confirmado=True
                 return nativo[1] if nativo[2] else None
         return super().localizar_em_captura(chave,captura)
 
@@ -705,9 +706,10 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         identidade=self.linha()
         self._alvo_salvar_peticao=(protocolo,identidade)
         self._salvou_por_alt_s=False
+        self._salvar_inativo_confirmado=False
         try:
             resultado=super().salvar(protocolo)
-            if self._salvou_por_alt_s and self.salvar_nativo() is None:
+            if self._salvou_por_alt_s and not self._salvar_inativo_confirmado:
                 # Sem imagem do botão, ausência da imagem não prova gravação.
                 # Sair da petição e recarregá-la antes de contabilizar a retirada.
                 ponto=None if getattr(self,'arvore_nativa',None) else self.ponto_peticao_selecionada()
