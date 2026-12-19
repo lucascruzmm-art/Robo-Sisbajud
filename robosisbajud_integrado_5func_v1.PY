@@ -2985,7 +2985,39 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(.25)
         raise RuntimeError('O grupo excedeu o limite de leitura visual; não foi declarada ausência de sigilo.')
 
+    def atualizar_digitalizacao(self, registro):
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina is None:
+            raise RuntimeError('Digitalização indisponível para atualizar o mesmo processo.')
+        navegacao.conferir_pagina(self,pagina)
+        self.etapa('atualizar Digitalização: Limpar e consultar novamente o mesmo processo')
+        self.tela_atual='digitalizacao'
+        self.limpar_para_proximo()
+        # carregar_processo confirma novamente o campo vazio antes de digitar.
+        self.carregar_processo(registro)
+        pagina_atual=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina_atual!=pagina:
+            raise RuntimeError('A página mudou durante a atualização da Digitalização.')
+        navegacao.conferir_pagina(self,pagina)
+        rotulo=self.localizar_rotulo_processo(tempo=3)
+        self._origem_documentos='digitalizacao'
+        self.memorizar_autos(pagina,rotulo)
+        limite=time.monotonic()+15
+        while True:
+            self.verificar()
+            if self.identificar_arvore_superior() is not None:
+                self.grupo_apos_peticoes=None
+                self.sem_pecas_sigilosas=False
+                self.log('Mesmo processo recarregado na Digitalização após Limpar; continuar decisões e liberação.')
+                return
+            restante=limite-time.monotonic()
+            if restante<=0:
+                raise RuntimeError('A árvore não reapareceu após consultar o mesmo processo na Digitalização.')
+            self.aguardar(min(.25,restante))
+
     def atualizar_processo_apos_peticoes(self, registro):
+        if getattr(self,'_origem_documentos',None)=='digitalizacao':
+            return self.atualizar_digitalizacao(registro)
         from pywinauto import Desktop
         import win32gui
         import win32process
