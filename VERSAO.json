@@ -1,5 +1,5 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.38",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.39",
   "data": "2026-12-17",
   "revisao": "limpar_digitalizacao_alt_l",
   "situacao": "atualizacao_solicitada_pelo_usuario",
@@ -1246,6 +1246,10 @@
   "correcoes_1_4_38": {
     "preparacao_digitalizacao_sem_reconsulta": true,
     "salvar_comparacao_visual_ativo_inativo": true,
+    "validacao_real_pendente": true
+  },
+  "teste_1_4_39": {
+    "salvamento_assumido_apos_envio_autorizado_pelo_usuario": true,
     "validacao_real_pendente": true
   }
 }

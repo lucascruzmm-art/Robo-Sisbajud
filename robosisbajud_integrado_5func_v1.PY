@@ -608,6 +608,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
                          entrada=EntradaPeticoes(integrador.pg))
         self.integrador = integrador
         self.registro = registro
+        self._salvar_por_envio = True
 
     def verificar(self):
         super().verificar()
@@ -721,6 +722,24 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         return super().aguardar_saj_apos_salvar()
 
     def salvar(self, protocolo):
+        if not getattr(self,'_salvar_por_envio',False):
+            return self.salvar_com_confirmacao(protocolo)
+        identidade=self.linha()
+        self._alvo_salvar_peticao=(protocolo,identidade)
+        self._salvou_por_alt_s=False
+        self._salvar_visual_referencia=None
+        try:
+            if (not self.processo_confirmado or self.protocolo()!=protocolo
+                    or self.estado_sigilo()[0] is not False):
+                raise RuntimeError('Petição não conferida antes de enviar Salvar.')
+            self.clicar('salvar',pausa=.1)
+            self._salvamento_confirmado=True
+            self.integrador._acao_gravacao_incerta=None
+            self.log('Salvar enviado após desmarcar; prosseguir pelo modo de teste autorizado, sem aguardar estado do botão.')
+        finally:
+            self._alvo_salvar_peticao=None
+
+    def salvar_com_confirmacao(self, protocolo):
         identidade=self.linha()
         self._alvo_salvar_peticao=(protocolo,identidade)
         self._salvou_por_alt_s=False
