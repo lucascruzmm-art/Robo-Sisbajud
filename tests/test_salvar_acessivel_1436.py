@@ -16,6 +16,9 @@ class Salvar(Cadastro):
   box=NS(left=230,top=650,width=60,height=20)
   with patch.object(c,'salvar_acessivel',return_value=(0,box,True)):
    self.assertIs(self.x.localizar_em_captura('salvar',None),box)
+ def test_falha_do_provedor_permite_alternativa(self):
+  with patch.dict(sys.modules,pywinauto=NS(Desktop=Mock(side_effect=Exception('provedor indisponível')))):
+   self.assertIsNone(c.salvar_acessivel(2))
  def test_api_le_estado_desabilitado_do_botao(self):
   botao=Mock();botao.window_text.return_value='&Salvar';botao.handle=0
   botao.rectangle.return_value=NS(left=10,top=20,width=lambda:50,height=lambda:20)

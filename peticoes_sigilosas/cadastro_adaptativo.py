@@ -99,7 +99,8 @@ def salvar_acessivel(pagina):
   r=botao.rectangle()
   if r.width()<=0 or r.height()<=0:return None
   return (int(botao.handle or 0),Box(r.left,r.top,r.width(),r.height()),bool(botao.is_enabled()))
- except (ImportError,OSError,RuntimeError,AttributeError):
+ except Exception:
+  # Provedor UIA ausente ou indisponível: usar a leitura nativa/visual.
   return None
 
 class CadastroAdaptativo:
