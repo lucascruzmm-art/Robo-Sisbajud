@@ -13,7 +13,8 @@ def estado_visual(antes, depois):
         return None
     if np.abs(d[fundo] - a[fundo]).mean() > 18:
         return None
-    if (d[letras] < 165).mean() >= .8 and d[letras].mean() < a[letras].mean() - 55:
+    if ((d[letras] < 165).mean() >= .8 and (d[letras] > 90).mean() >= .5
+            and d[letras].mean() < a[letras].mean() - 55):
         return False
     if np.abs(d[letras] - a[letras]).mean() < 15:
         return True
