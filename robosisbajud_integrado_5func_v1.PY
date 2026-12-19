@@ -683,7 +683,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
                     self.log('Rodapé fora da área acessível; '+nome+' por Alt+'+('S' if chave=='salvar' else 'F')+'.')
                     return None
                 return nativo[1]
-            return self.localizar(chave,tempo=1,opcional=True)
+            return self.localizar(chave,tempo=0 if chave=='fechar' and getattr(self,'_fechar_cadastro_imediato',False) else 1,opcional=True)
         def validar(caixa):
             self.contexto((int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2)));return True
         def antes(via):
@@ -707,7 +707,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         self._salvou_por_alt_s=False
         try:
             resultado=super().salvar(protocolo)
-            if self._salvou_por_alt_s:
+            if self._salvou_por_alt_s and self.salvar_nativo() is None:
                 # Sem imagem do botão, ausência da imagem não prova gravação.
                 # Sair da petição e recarregá-la antes de contabilizar a retirada.
                 ponto=None if getattr(self,'arvore_nativa',None) else self.ponto_peticao_selecionada()
@@ -725,11 +725,14 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
                     raise RuntimeError('Alt+S enviado, mas retirada não confirmada ao recarregar a mesma petição. Não contabilizada.')
                 self.log('Alt+S confirmado: mesma petição recarregada com Sigilo externo desmarcado.')
             self.integrador._acao_gravacao_incerta=None
+            self._salvamento_confirmado=True
             return resultado
         finally:
             self._alvo_salvar_peticao=None
 
     def processar_item(self, numero, identidade):
+        self._salvamento_confirmado=False
+        self._ultima_peticao_do_cadastro=numero==len(getattr(self,'itens_nativos',()))
         self.integrador.etapa('conferir petição ' + str(numero) + ' no cadastro do processo')
         return super().processar_item(numero, identidade)
 

@@ -31,4 +31,6 @@ class Sequencia(Cadastro):
     atual[0]=i;self.desabilitado.discard(6);x.processar_item(i+1,x.itens_nativos[i])
   self.assertEqual(marcadas,[False,False]);self.assertEqual(salvas,[0,1]);self.assertEqual((x.conferidas,x.salvas,x.nao_identificadas),(2,2,0))
   self.assertEqual(x.pg.click.call_count,4);x.pg.hotkey.assert_not_called()
+  x.atualizar_lista_apos_salvar.assert_called_once_with('PET1')
+  self.assertTrue(x._fechar_cadastro_imediato)
 if __name__=='__main__':unittest.main()

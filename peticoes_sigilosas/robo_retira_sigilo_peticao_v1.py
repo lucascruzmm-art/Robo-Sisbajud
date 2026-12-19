@@ -1007,6 +1007,12 @@ class Motor:
             self.salvar(protocolo)
             self.salvas += 1
             self.log(f'Petição {numero}: salvamento confirmado; retirada contabilizada antes da retomada.')
+            if (getattr(self,'_ultima_peticao_do_cadastro',False)
+                    and getattr(self,'_salvamento_confirmado',False)):
+                self._fechar_cadastro_imediato=True
+                self.conferidas += 1
+                self.registrar(numero,identidade,'Sigilo externo retirado e salvamento confirmado; fechar a última petição.')
+                return
             try:
                 if getattr(self, 'arvore_nativa', None):
                     self.atualizar_lista_apos_salvar(identidade)
