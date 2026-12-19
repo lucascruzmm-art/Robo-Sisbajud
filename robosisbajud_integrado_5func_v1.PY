@@ -721,6 +721,23 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
             return
         return super().aguardar_saj_apos_salvar()
 
+    def cursor_salvamento_ocupado(self):
+        import win32gui as w
+        if not hasattr(w,'GetCursorInfo'):
+            return False
+        _,cursor,_=w.GetCursorInfo()
+        return cursor in (w.LoadCursor(0,32514),w.LoadCursor(0,32650))
+
+    def aguardar_processamento_envio(self):
+        try:
+            peticoes.Motor.aguardar_saj_apos_salvar(self,tempo=2.5,minimo=0)
+        except principal.ParadaSolicitada:
+            raise
+        except RuntimeError as exc:
+            if not str(exc).startswith('O SAJ não liberou o cadastro após Salvar'):
+                raise
+            self.log('Limite de 2,5 segundos atingido; continuar pelo modo de teste autorizado.')
+
     def salvar(self, protocolo):
         if not getattr(self,'_salvar_por_envio',False):
             return self.salvar_com_confirmacao(protocolo)
@@ -733,6 +750,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
                     or self.estado_sigilo()[0] is not False):
                 raise RuntimeError('Petição não conferida antes de enviar Salvar.')
             self.clicar('salvar',pausa=.1)
+            self.aguardar_processamento_envio()
             self._salvamento_confirmado=True
             self.integrador._acao_gravacao_incerta=None
             self.log('Salvar enviado após desmarcar; prosseguir pelo modo de teste autorizado, sem aguardar estado do botão.')

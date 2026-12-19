@@ -910,7 +910,7 @@ class Motor:
 
     def aguardar_saj_apos_salvar(self, tempo=15, minimo=3):
         import win32gui
-        self.log('Aguardar pelo menos 3 segundos após Salvar e a liberação da janela pelo SAJ; sem cliques durante o processamento.')
+        self.log(f'Aguardar liberação do cadastro após Salvar, limite de {tempo:g} segundos.')
         inicio = time.monotonic()
         limite = inicio + tempo
         estavel = 0
@@ -919,7 +919,8 @@ class Motor:
             # Não toma foco de outro aplicativo nem tenta fechar caixas de processamento.
             if not self.saj_em_primeiro_plano():
                 raise ContextoIndisponivel('O SAJ saiu do primeiro plano durante o salvamento. Nenhum novo comando foi enviado.')
-            if time.monotonic() - inicio >= minimo:
+            ocupado=getattr(self,'cursor_salvamento_ocupado',lambda:False)()
+            if time.monotonic() - inicio >= minimo and not ocupado:
                 try:
                     ativo = self.contexto()
                     cadastro = self.localizar_cadastro_nativo()
