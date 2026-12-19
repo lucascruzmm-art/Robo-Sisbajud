@@ -629,7 +629,10 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         pagina=self.localizar_cadastro_nativo()
         if pagina is None:
             return None
-        from peticoes_sigilosas.cadastro_adaptativo import botao
+        from peticoes_sigilosas.cadastro_adaptativo import botao, salvar_acessivel
+        acessivel = salvar_acessivel(pagina)
+        if acessivel is not None:
+            return acessivel
         nativo=botao(self,pagina,'Salvar')
         return nativo[:3] if nativo is not None else None
 
@@ -691,6 +694,12 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         via=atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
         if chave=='fechar':self.confirmar_fechamento_cadastro(pagina)
         return via
+
+    def aguardar_saj_apos_salvar(self):
+        if self.salvar_nativo() is not None:
+            self.contexto()
+            return
+        return super().aguardar_saj_apos_salvar()
 
     def salvar(self, protocolo):
         identidade=self.linha()
@@ -1029,6 +1038,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if digital_conjunto and getattr(self,'_acao_retomada',None)!='observacao':
             digital=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
             if digital is not None:navegacao.conferir_pagina(self,digital)
+            mesmo_processo = (digital is not None and digital == getattr(self,'autos_hwnd',None)
+                              and getattr(self,'_origem_documentos',None)=='digitalizacao')
+            self._processo_documental_preservado = mesmo_processo
             self.esquecer_pagina_documentos()
             self._digitalizacao_recuperada=digital is not None
             self._usar_autos_recuperacao=False
@@ -3205,6 +3217,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._acao_gravacao_incerta=None
         self._juntada_iniciada=False
         self._usar_autos_recuperacao=False
+        self._processo_documental_preservado=False
         self._rota_documental_digital='juntada' in acoes
         self._digitalizacao_recuperada=False
         self._acao_retomada=None
@@ -3504,7 +3517,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     supervisor.recuperou()
                     # Autos: F12/title/tree remains the accepted confirmation.
                     # Digitalização: reconfirm process in its own field after recovery.
-                    self._exigir_reconferencia=True
+                    self._exigir_reconferencia=not getattr(self,'_processo_documental_preservado',False)
                     return
                 except principal.ParadaSolicitada:raise
                 except (Exception,continuidade.FalhaEtapa) as exc:

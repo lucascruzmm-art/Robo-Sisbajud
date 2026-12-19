@@ -87,6 +87,21 @@ def botao(motor,pagina,nome):
  h,r=alvos[0];e,t,d,b=r
  return h,Box(e,t,d-e,b-t),bool(w.IsWindowEnabled(h)),acessivel(pagina,h,r)
 
+def salvar_acessivel(pagina):
+ """Consulta o estado habilitado do Salvar dentro do cadastro reconhecido."""
+ from pyscreeze import Box
+ try:
+  from pywinauto import Desktop
+  botoes=Desktop(backend='uia').window(handle=pagina).descendants(control_type='Button')
+  alvos=[b for b in botoes if normalizar(b.window_text())=='SALVAR']
+  if len(alvos)!=1:return None
+  botao=alvos[0]
+  r=botao.rectangle()
+  if r.width()<=0 or r.height()<=0:return None
+  return (int(botao.handle or 0),Box(r.left,r.top,r.width(),r.height()),bool(botao.is_enabled()))
+ except (ImportError,OSError,RuntimeError,AttributeError):
+  return None
+
 class CadastroAdaptativo:
  def localizar_cadastro_nativo(self):
   self.contexto()
