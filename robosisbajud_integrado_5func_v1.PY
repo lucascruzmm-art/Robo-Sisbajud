@@ -670,6 +670,10 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
     def clicar(self,chave,pausa=.5):
         if chave not in ('salvar','fechar'):return super().clicar(chave,pausa=pausa)
         import atalhos_saj as atalhos
+        if chave=='fechar':
+            conhecida=getattr(self,'_cadastro_fechamento_hwnd',None)
+            if conhecida and not self.aguardar_cadastro_para_fechar(conhecida):
+                return 'cadastro já fechado'
         self.contexto()
         pagina=self.localizar_cadastro_nativo()
         ancora=None
@@ -711,7 +715,16 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
             if chave=='salvar':
                 self._salvou_por_alt_s=via=='atalho'
                 self.integrador._acao_gravacao_incerta='peticoes'
-        via=atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
+        try:
+            via=atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
+        except principal.ParadaSolicitada:
+            raise
+        except RuntimeError as exc:
+            if chave!='fechar' or not str(exc).startswith('Outra janela está ativa ou o formulário está bloqueado'):
+                raise
+            if not self.aguardar_cadastro_para_fechar(pagina):
+                return 'cadastro já fechado'
+            via=atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
         if chave=='fechar':self.confirmar_fechamento_cadastro(pagina)
         return via
 
@@ -1084,7 +1097,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # Cadastro/editor primeiro, pois podem bloquear a página de documentos.
         motor=getattr(self,'peticoes_correntes',None)
         if motor is not None:
-            cadastro=motor.localizar_cadastro_nativo()
+            cadastro=getattr(motor,'_cadastro_fechamento_hwnd',None)
+            if not cadastro or not w.IsWindow(cadastro) or not w.IsWindowVisible(cadastro):
+                cadastro=motor.localizar_cadastro_nativo()
             if cadastro is not None:
                 with self.supervisor.prazo('fechar cadastro para retomar a etapa pendente',15):
                     motor.clicar('fechar',pausa=.1)

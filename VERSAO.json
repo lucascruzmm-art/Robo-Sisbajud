@@ -1,5 +1,5 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.45",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.46",
   "data": "2026-12-17",
   "revisao": "limpar_digitalizacao_alt_l",
   "situacao": "atualizacao_solicitada_pelo_usuario",
@@ -1282,6 +1282,11 @@
   "consulta_1_4_45": {
     "tentativa_rapida_campo_processo": true,
     "busca_completa_como_alternativa": true,
+    "validacao_real_pendente": true
+  },
+  "fechamento_1_4_46": {
+    "espera_contexto_cadastro_antes_fechar_segundos": 5,
+    "recupera_foco_cadastro_conhecido": true,
     "validacao_real_pendente": true
   }
 }

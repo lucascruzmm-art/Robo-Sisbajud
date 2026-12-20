@@ -106,7 +106,9 @@ def salvar_acessivel(pagina):
 class CadastroAdaptativo:
  def localizar_cadastro_nativo(self):
   self.contexto()
-  return formulario(self)
+  pagina=formulario(self)
+  if pagina is not None:self._cadastro_fechamento_hwnd=pagina
+  return pagina
  def localizar(self,chave,tempo=10,opcional=False):
   if chave not in ('titulo','carregar_processo_atual'):return super().localizar(chave,tempo=tempo,opcional=opcional)
   try:caixa=super().localizar(chave,tempo=0,opcional=True)
@@ -378,6 +380,42 @@ class CadastroAdaptativo:
    self.log('Cadastro parcialmente fora da tela: retomar pela árvore nativa, sem exigir título visível.')
    return False
   return super().preparar_retomada_cadastro(reabrir=reabrir)
+ def aguardar_cadastro_para_fechar(self,pagina,tempo=5):
+  import os
+  import win32gui as w
+  import win32process as p
+  import atalhos_saj
+  limite=time.monotonic()+tempo
+  avisou=False
+  while True:
+   self.verificar()
+   if not w.IsWindow(pagina) or not w.IsWindowVisible(pagina):return False
+   pid=p.GetWindowThreadProcessId(pagina)[1]
+   if pid!=self.pid:raise RuntimeError('A identificação do cadastro mudou antes de Fechar.')
+   raiz=w.GetAncestor(pagina,2) or pagina
+   ativo=w.GetForegroundWindow()
+   disponivel=w.IsWindowEnabled(pagina) and w.IsWindowEnabled(raiz)
+   if disponivel and ativo:
+    raiz_ativa=w.GetAncestor(ativo,2) or ativo
+    pid_ativo=p.GetWindowThreadProcessId(ativo)[1]
+    if raiz_ativa!=raiz and (pid_ativo==os.getpid() or
+       pid_ativo==pid and raiz_ativa==getattr(self,'janela_saj',None)):
+     from pywinauto import Desktop
+     Desktop(backend='win32').window(handle=raiz).set_focus()
+    try:
+     atalhos_saj.conferir(self,pagina,pid=self.pid)
+     return True
+    except RuntimeError as exc:
+     if not str(exc).startswith(('Outra janela está ativa ou o formulário está bloqueado','A página do SAJ não ficou ativa')):
+      raise
+   restante=limite-time.monotonic()
+   if restante<=0:
+    raise RuntimeError('O cadastro não ficou disponível para Fechar em 5 segundos; aguardar contexto antes de nova tentativa.')
+   if not avisou:
+    self.log('Cadastro temporariamente ocupado ou sem foco; aguardar disponibilidade antes de Fechar.')
+    avisou=True
+   self.aguardar(min(.1,restante))
+
  def confirmar_fechamento_cadastro(self,pagina,tempo=5):
   import win32gui as w
   inicio=time.monotonic();limite=inicio+tempo;repetiu=False
