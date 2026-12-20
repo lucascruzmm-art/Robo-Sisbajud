@@ -527,6 +527,48 @@ class ConsultaConferida:
             raise RuntimeError('Mais de um alvo Nova pesquisa visível na janela/painel ativos.')
         return imagens[0] if imagens else None
 
+    def campo_processo_rapido(self):
+        aba=self.localizar('obs_pesquisar_ativa',tempo=0,opcional=True)
+        if aba is None:return None
+        janela=self.api_consulta.janela_saj_no_ponto(aba)
+        leitor=self.leitor_consulta()
+        raiz,pid=leitor.conferir(janela)
+        area=self.regiao_janela(janela)
+        ref=self.api_consulta.carregar_referencia('obs_processo')
+        margem=max(4,ref.height//2)
+        esquerda=max(area[0],int(aba.left)-max(150,aba.width*3))
+        direita=min(area[0]+area[2],int(aba.left)-margem)
+        topo=max(area[1],int(aba.top+aba.height)-margem)
+        baixo=min(area[1]+area[3],topo+max(55,ref.height*4))
+        if direita<=esquerda or baixo<=topo:return None
+        faixa=self.api_consulta.normalizar_regiao(
+            (esquerda,topo,direita-esquerda,baixo-topo),self.pg.size())
+        rotulo=self.localizar('obs_processo',regiao=faixa,tempo=0,opcional=True)
+        if rotulo is None or not leitor.visivel(rotulo,janela):return None
+        x=int(rotulo.left+rotulo.width//2)
+        y=int(rotulo.top+rotulo.height+max(8,round(rotulo.height*.65)))
+        from pyscreeze import Box
+        ponto=Box(x-1,y-1,2,2)
+        if not dentro(ponto,area) or not leitor.visivel(ponto,janela):return None
+        atual=self.api_consulta.janela_saj_no_ponto(ponto)
+        raiz_atual,pid_atual=leitor.conferir(atual)
+        if (raiz_atual,pid_atual)!=(raiz,pid):return None
+        self.aba_pesquisa=aba
+        self.janela_consulta=atual
+        self.pid_saj=pid
+        self.log('Campo Processo confirmado na tela atual pela busca rápida.')
+        return None,(x,y)
+
+    def campo_processo(self):
+        try:
+            rapido=self.campo_processo_rapido()
+        except self.api_consulta.ParadaSolicitada:
+            raise
+        except (RuntimeError,OSError):
+            rapido=None
+        if rapido is not None:return rapido
+        return super().campo_processo()
+
     def area_painel_consulta(self):
         aba = getattr(self,'aba_pesquisa',None)
         if aba is None:
