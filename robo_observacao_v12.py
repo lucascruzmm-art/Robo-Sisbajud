@@ -1463,12 +1463,12 @@ class Motor:
 
             self.verificar()
             self.pg.click(*ponto)
-            self.aguardar(.5)
+            self.aguardar(.25)
 
             self.pg.hotkey('ctrl', 'a')
             self.pg.press('backspace')
             self.pg.press('home')
-            self.aguardar(.5)
+            self.aguardar(.25)
 
             self.pg.write(
                 digitos(registro['processo'])[:13],

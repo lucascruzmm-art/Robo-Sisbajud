@@ -1272,6 +1272,7 @@
     "sinais_sonoros_na_pausa_por_erro_saj": 3
   },
   "tempo_1_4_44": {
-    "pausa_apos_colar_codigo_antes_enter_segundos": 0.5
+    "pausa_apos_colar_codigo_antes_enter_segundos": 0.5,
+    "pausa_antes_digitar_fluxo_total_segundos": 0.5
   }
 }
