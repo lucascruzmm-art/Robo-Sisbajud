@@ -1,4 +1,4 @@
-"""Aviso sonoro de três sinais, executado fora da interface."""
+"""Avisos sonoros de erro e conclusão, executados fora da interface."""
 import threading
 import time
 
@@ -16,3 +16,15 @@ def tocar_tres_vezes():
 
 def avisar_erro():
     threading.Thread(target=tocar_tres_vezes, daemon=True).start()
+
+
+def tocar_uma_vez():
+    try:
+        import winsound
+        winsound.Beep(1100, 350)
+    except (ImportError, RuntimeError, OSError):
+        pass
+
+
+def avisar_conclusao():
+    threading.Thread(target=tocar_uma_vez, daemon=True).start()

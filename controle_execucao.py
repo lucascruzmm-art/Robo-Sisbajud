@@ -244,6 +244,7 @@ def criar_aplicativo(base, api):
             if pronto and ativo and not self.executando:
                 self._controle_saj_motivo=''
                 self._controle_alerta_erro_emitido=False
+                self._controle_alerta_conclusao_emitido=False
                 self._controle_normal=False;self._controle_assinatura=self.assinatura_controle()
                 self.parar.pausa_imediata=self.modo_execucao() in ('relacionamento','minutar')
                 self.parar.iniciar(self._controle_preparacao or ())
@@ -328,6 +329,10 @@ def criar_aplicativo(base, api):
                     self.mostrar_aviso('Parada de emergência','Execução interrompida pelo canto superior esquerdo do mouse.\n\nÚltimo processo: '+(atual[1] if atual else 'nenhum processo iniciado')+'\n\nEscolha iniciar a lista do começo ou continuar.',
                                        [('Iniciar lote do começo',self.reiniciar_controle),('Continuar...',self.mostrar_escolha_continuacao),('Fechar',self.fechar_aviso_controle)])
             elif estado=='CONCLUIDO':
+                if not getattr(self,'_controle_alerta_conclusao_emitido',False):
+                    from aviso_sonoro import avisar_conclusao
+                    self._controle_alerta_conclusao_emitido=True
+                    avisar_conclusao()
                 self.mostrar_aviso('Lote concluído','O robô terminou a lista desta execução.\n\nConfira os resultados e as ocorrências registradas na interface.',[('OK',self.fechar_aviso_controle)])
             self.atualizar_botao_retomar()
 
