@@ -243,6 +243,7 @@ def criar_aplicativo(base, api):
             pronto=getattr(self,'_controle_pronto',False)
             if pronto and ativo and not self.executando:
                 self._controle_saj_motivo=''
+                self._controle_alerta_erro_emitido=False
                 self._controle_normal=False;self._controle_assinatura=self.assinatura_controle()
                 self.parar.pausa_imediata=self.modo_execucao() in ('relacionamento','minutar')
                 self.parar.iniciar(self._controle_preparacao or ())
@@ -315,6 +316,10 @@ def criar_aplicativo(base, api):
             elif estado=='INTERROMPIDO':
                 self.estado.set('Parada de emergência pelo mouse. Escolha como continuar.' if self.parar.motivo=='EMERGENCIA' else 'Execução interrompida. Use Continuar ou Iniciar lote.')
                 if self.parar.motivo=='SAJ':
+                    if not getattr(self,'_controle_alerta_erro_emitido',False):
+                        from aviso_sonoro import avisar_erro
+                        self._controle_alerta_erro_emitido=True
+                        avisar_erro()
                     motivo=getattr(self,'_controle_saj_motivo','O SAJ não permitiu confirmar a tela para continuar.')
                     self.estado.set('Pausado por indisponibilidade do SAJ. Use Continuar após restabelecer a tela.')
                     self.mostrar_aviso('SAJ indisponível',motivo+'\n\nOs processos restantes e as ações confirmadas foram preservados.\n\nRestabeleça o SAJ e use Continuar.',[('Continuar...',self.mostrar_escolha_continuacao),('Fechar',self.fechar_aviso_controle)])
