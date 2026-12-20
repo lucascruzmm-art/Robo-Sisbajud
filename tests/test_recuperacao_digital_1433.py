@@ -18,13 +18,14 @@ class Rota(base.Base):
    if titulo.startswith('Digital'):return 7 if digital else None
    if titulo=='Fluxo de Trabalho':return 9
    return None
-  self.patches=[patch.dict(sys.modules,win32gui=NS(IsWindow=lambda h:True,IsWindowVisible=lambda h:True)),patch.object(m.navegacao,'reativar_saj'),patch.object(m.navegacao,'localizar_pagina',side_effect=pagina),patch.object(m.navegacao,'conferir_pagina'),patch.object(m.navegacao,'fechar_pagina')]
+  self.patches=[patch.dict(sys.modules,win32gui=NS(IsWindow=lambda h:True,IsWindowVisible=lambda h:True)),patch.object(m.navegacao,'reativar_saj'),patch.object(m.navegacao,'fechar_escolha_documento'),patch.object(m.navegacao,'localizar_pagina',side_effect=pagina),patch.object(m.navegacao,'conferir_pagina'),patch.object(m.navegacao,'fechar_pagina')]
   for p in self.patches:p.start();self.addCleanup(p.stop)
   return x
  def test_modo_conjunto_fecha_so_cadastro_mantem_digital_e_nao_abre_fluxo(self):
   x=self.preparar();motor=x.peticoes_correntes
   x.reconstruir_navegacao()
   motor.clicar.assert_called_once_with('fechar',pausa=.1)
+  m.navegacao.fechar_escolha_documento.assert_called_once_with(x)
   x.fechar_digitalizacao.assert_not_called();x.garantir_fluxo.assert_not_called();m.navegacao.fechar_pagina.assert_not_called()
   self.assertEqual(x.tela_atual,'digitalizacao');self.assertTrue(x._digitalizacao_recuperada);self.assertFalse(x._usar_autos_recuperacao)
   self.assertEqual(x.concluidas,['juntada']);self.assertEqual(x.resumos_acoes['juntada']['quantidade'],1)

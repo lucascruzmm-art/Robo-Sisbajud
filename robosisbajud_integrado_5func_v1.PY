@@ -1107,6 +1107,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if janela is not None:
             if not self.dispensar_janela_recuperacao(janela):
                 raise RuntimeError('Janela bloqueante não dispensada; nenhuma página foi fechada por trás dela.')
+        navegacao.fechar_escolha_documento(self)
         self.observador.fechar_editor_apos_erro()
         # Juntada + documentos conserva a origem também nas retentativas.
         digital_conjunto=getattr(self,'_rota_documental_digital',

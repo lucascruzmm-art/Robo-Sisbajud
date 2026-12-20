@@ -220,3 +220,63 @@ def retornar_autos_apos_liberacao(motor,tempo=6):
         if time.monotonic()>=limite:
             raise RuntimeError('Os autos não ficaram disponíveis após a liberação; não enviar Alt+L a outro formulário.')
         motor.aguardar(.1)
+
+def fechar_escolha_documento(motor,tempo=3):
+    """Fecha somente o seletor de tipo do SAJ conhecido, sem escolher/importar peças."""
+    import win32gui as w
+    import win32process as p
+    leitor=motor.supervisor.leitor
+    pid=(getattr(getattr(motor,'observador',None),'pid_saj',None)
+         or getattr(leitor,'pid',None))
+    base=getattr(motor,'autos_hwnd',None)
+    if not base or not w.IsWindow(base):
+        base=int(getattr(getattr(getattr(motor,'observador',None),'janela_consulta',None),'handle',0) or 0)
+    if base and w.IsWindow(base):
+        pid_base=p.GetWindowThreadProcessId(base)[1]
+        if pid and pid!=pid_base:raise RuntimeError('SAJ conhecido mudou de processo; seletor não fechado.')
+        pid=pid_base;raiz=w.GetAncestor(base,2) or base
+    else:
+        ativo=w.GetForegroundWindow()
+        if not pid or not ativo or p.GetWindowThreadProcessId(ativo)[1]!=pid:return False
+        raiz=w.GetAncestor(ativo,2) or ativo
+        nome=normalizar(w.GetWindowText(raiz))
+        if 'SISTEMA DE AUTOMACAO DA JUSTICA' not in nome and not nome.startswith('SAJPG'):return False
+    if not pid:return False
+    titulo='ESCOLHA O TIPO DE DOCUMENTO A SER DIGITALIZADO'
+    def pertence(h):
+        if p.GetWindowThreadProcessId(h)[1]!=pid:return False
+        atual=h;vistos=set()
+        while atual and atual not in vistos:
+            if atual==raiz or w.IsChild(raiz,atual):return True
+            vistos.add(atual)
+            atual=w.GetWindow(atual,4) or w.GetParent(atual)
+        return False
+    encontrados=set()
+    def ler(h,extra):
+        if (h!=raiz and w.IsWindowVisible(h) and normalizar(w.GetWindowText(h))==titulo
+                and pertence(h)):
+            encontrados.add(h)
+    w.EnumChildWindows(raiz,ler,None)
+    w.EnumWindows(ler,None)
+    if not encontrados:return False
+    if len(encontrados)!=1:raise RuntimeError('Mais de um seletor de tipo de documento; fechamento não enviado.')
+    h=encontrados.pop()
+    ativo=w.GetForegroundWindow()
+    if (not ativo or not pertence(ativo) or not w.IsWindowEnabled(h)):
+        raise RuntimeError('Seletor de documento encoberto ou bloqueado; nenhum fechamento enviado.')
+    motor.verificar()
+    # WM_CLOSE equivale ao X desta janela identificada; não envia Enter, nem confirma importação.
+    if (not w.IsWindow(h) or not w.IsWindowVisible(h)):return True
+    if (normalizar(w.GetWindowText(h))!=titulo or not pertence(h)
+            or not w.IsWindowEnabled(h) or not pertence(w.GetForegroundWindow())):
+        raise RuntimeError('O contexto do seletor mudou antes de fechar.')
+    w.PostMessage(h,0x0010,0,0)
+    limite=time.monotonic()+tempo
+    while w.IsWindow(h) and w.IsWindowVisible(h):
+        motor.verificar()
+        if time.monotonic()>=limite:
+            raise RuntimeError('O seletor de tipo de documento não fechou; não continuar por trás dele.')
+        motor.aguardar(.1)
+    motor.log('Seletor de tipo de documento fechado na recuperação; nenhuma peça escolhida ou importada. Retomar o mesmo processo.')
+    motor.supervisor.registrar(None,'seletor_documento_fechado','Fechamento nativo confirmado; resultado da juntada preservado.')
+    return True
