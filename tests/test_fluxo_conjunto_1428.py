@@ -103,9 +103,9 @@ class Navegacao(base.Base):
   x.observador=NS(fechar_editor_apos_erro=lambda:passos.append('editor'));x.fechar_digitalizacao=Mock(side_effect=lambda:passos.append('digital'));x.garantir_fluxo=Mock(side_effect=lambda:passos.append('reabrir_fluxo'))
   x._acao_gravacao_incerta=None
   pagina=lambda motor,titulo:7 if titulo.startswith('Digital') else 9 if titulo=='Fluxo de Trabalho' else None
-  with patch.dict(sys.modules,win32gui=NS(IsWindow=lambda h:True,IsWindowVisible=lambda h:True)),patch.object(m.navegacao,'reativar_saj'),patch.object(m.navegacao,'retornar_autos_apos_liberacao',side_effect=lambda motor:passos.append('retorno_assinatura')),patch.object(m.navegacao,'localizar_pagina',side_effect=pagina),patch.object(m.navegacao,'fechar_pagina',side_effect=lambda motor,h:passos.append('fechar_fluxo' if h==9 else 'autos')):
+  with patch.dict(sys.modules,win32gui=NS(IsWindow=lambda h:True,IsWindowVisible=lambda h:True)),patch.object(m.navegacao,'reativar_saj'),patch.object(m.navegacao,'fechar_escolha_documento',side_effect=lambda motor:passos.append('seletor')),patch.object(m.navegacao,'retornar_autos_apos_liberacao',side_effect=lambda motor:passos.append('retorno_assinatura')),patch.object(m.navegacao,'localizar_pagina',side_effect=pagina),patch.object(m.navegacao,'fechar_pagina',side_effect=lambda motor,h:passos.append('fechar_fluxo' if h==9 else 'autos')):
    x.reconstruir_navegacao()
-  self.assertEqual(passos,['retorno_assinatura','cadastro','editor','digital','fechar_fluxo','reabrir_fluxo']);self.assertTrue(x._usar_autos_recuperacao);self.assertIsNone(x.autos_hwnd)
+  self.assertEqual(passos,['retorno_assinatura','cadastro','seletor','editor','digital','fechar_fluxo','reabrir_fluxo']);self.assertTrue(x._usar_autos_recuperacao);self.assertIsNone(x.autos_hwnd)
  def test_gravacao_incerta_proibe_fechar_qualquer_pagina(self):
   x=self.motor;x._acao_gravacao_incerta='liberacao'
   with patch.dict(sys.modules,win32gui=NS()),patch.object(m.navegacao,'reativar_saj') as foco:
