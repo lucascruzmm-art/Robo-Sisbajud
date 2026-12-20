@@ -1145,6 +1145,56 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.tela_atual = 'fluxo'
             self.log('Autos fechados: descartar referência antiga e reconstruir consulta pelo Fluxo.')
 
+    def conferir_raiz_digitalizacao(self, pagina, numero):
+        from pywinauto import Desktop
+        import win32gui as w
+        navegacao.conferir_pagina(self,pagina)
+        limites=w.GetWindowRect(pagina)
+        arvores=[]
+        for controle in Desktop(backend='win32').window(handle=pagina).descendants():
+            if ('TREE' not in controle.class_name().upper()
+                    or not controle.is_visible() or not controle.is_enabled()):
+                continue
+            r=controle.rectangle()
+            if (limites[0]<=r.left<=limites[0]+100
+                    and limites[1]+60<=r.top<=limites[1]+350
+                    and 90<=r.width()<=min(500,(limites[2]-limites[0])//2)
+                    and r.height()>60):
+                arvores.append((controle,(r.left,r.top,r.right,r.bottom)))
+        if not arvores:return False
+        topo=min(r[1] for _,r in arvores)
+        candidatas=[(c,r) for c,r in arvores if abs(r[1]-topo)<=3]
+        retangulos={r for _,r in candidatas}
+        if len(retangulos)!=1:
+            self.log('Raiz da Digitalização ambígua; esperado '+numero)
+            return False
+        controle,ret=candidatas[-1]
+        texto=''
+        try:
+            raizes=controle.roots()
+            if len(raizes)==1:texto=raizes[0].text()
+        except (AttributeError,RuntimeError,NotImplementedError):
+            pass
+        lido=cnj_digitalizacao.numero_completo(texto)
+        if lido is None:
+            navegacao.conferir_pagina(self,pagina)
+            controle.set_focus()
+            self.pg.press('home')
+            self.aguardar(.1)
+            navegacao.conferir_pagina(self,pagina)
+            e,t,d,b=ret
+            linhas=ler_arvore_com_ocr_windows(
+                self.pg.screenshot(region=(e+1,t+1,d-e-2,min(32,b-t-2))),
+                self.verificar,tempo=6)
+            texto=' '.join(str(l['text']) for l in linhas)
+            lido=cnj_digitalizacao.numero_completo(texto)
+        navegacao.conferir_pagina(self,pagina)
+        self.log('Conferência pela raiz da Digitalização: esperado '+numero+
+                 ' | lido '+str(texto)[:200])
+        if lido is not None and lido!=numero:
+            raise RuntimeError('Processo divergente na raiz da Digitalização: esperado '+numero+'; lido '+lido)
+        return lido==numero
+
     def conferir_processo_recuperado(self, registro, autos):
         if autos:
             if not getattr(self,'autos_iniciados',False) or not getattr(self,'autos_hwnd',None):
@@ -1152,7 +1202,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if self.identificar_arvore_superior() is None:
                 raise RuntimeError('Árvore documental ainda indisponível após a recuperação.')
         else:
-            # Na Digitalização a prova deve estar no campo Processo da própria janela.
+            self.fechar_dialogo_pendencias_sem_encerrar()
+            # Conferir campos e usar a raiz completa como alternativa.
             from pywinauto import Desktop
             rotulo = self.localizar_rotulo_processo(tempo=3)
             pagina = navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
@@ -1166,17 +1217,25 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 r = controle.rectangle()
                 if abs(r.top - rotulo.top) < 100 and abs(r.left - rotulo.left) < 400:
                     campos.append((r.left, r.top, controle.window_text()))
+            self.log('Reconferência da Digitalização: esperado '+numero+' | campos '+str(campos)[:300])
+            divergentes=cnj_digitalizacao.numeros_dos_campos(campos)-{numero}
+            if divergentes:
+                raise RuntimeError('Processo divergente nos campos da Digitalização: esperado '+numero+'; lido '+str(sorted(divergentes)))
             if not cnj_digitalizacao.confere_campos(campos, numero):
                 regiao = observacao.normalizar_regiao((max(0,rotulo.left-4),max(0,rotulo.top),640,85),self.pg.size())
                 self.verificar()
                 linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar,tempo=6)
-                atual = observacao.janela_saj_no_ponto(rotulo)
                 if navegacao.localizar_pagina(self,'Digitalização de Peças Processuais') != pagina:
                     raise RuntimeError('A janela mudou durante a reconferência do processo na Digitalização.')
                 palavras = [p for linha in linhas for p in (linha.get('words') or [linha])]
                 campos_ocr = [(p['left'],p['top'],p['text']) for p in palavras]
+                self.log('Reconferência visual dos campos: esperado '+numero+' | lido '+str(campos_ocr)[:300])
+                divergentes=cnj_digitalizacao.numeros_dos_campos(campos_ocr)-{numero}
                 if not cnj_digitalizacao.confere_campos(campos_ocr, numero):
-                    raise RuntimeError('O número do processo não foi reconfirmado na Digitalização após a recuperação.')
+                    if not self.conferir_raiz_digitalizacao(pagina,numero):
+                        if divergentes:
+                            raise RuntimeError('Leitura visual divergente e raiz não confirmada: esperado '+numero+'; lido '+str(sorted(divergentes)))
+                        raise RuntimeError('O número do processo não foi reconfirmado nos campos nem na raiz da Digitalização.')
         self._exigir_reconferencia = False
         self.log(('Página e árvore disponíveis após recuperação: ' if autos else 'Processo reconfirmado após recuperação: ') + registro['processo'])
 
