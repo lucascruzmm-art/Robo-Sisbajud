@@ -1205,11 +1205,23 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.fechar_dialogo_pendencias_sem_encerrar()
             # Conferir campos e usar a raiz completa como alternativa.
             from pywinauto import Desktop
-            rotulo = self.localizar_rotulo_processo(tempo=3)
             pagina = navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
             if pagina is None:raise RuntimeError('Digitalização não disponível para reconferir processo.')
             navegacao.conferir_pagina(self,pagina)
             numero = principal.digitos(registro['processo'])
+            try:
+                rotulo = self.localizar_rotulo_processo(tempo=3,opcional=True)
+            except principal.ParadaSolicitada:
+                raise
+            except RuntimeError as exc:
+                self.log('Rótulo dos campos não confirmado: '+str(exc))
+                rotulo=None
+            if rotulo is None:
+                if not self.conferir_raiz_digitalizacao(pagina,numero):
+                    raise RuntimeError('Campos indisponíveis e raiz do processo não confirmada na Digitalização.')
+                self._exigir_reconferencia=False
+                self.log('Processo reconfirmado pela raiz da Digitalização: '+registro['processo'])
+                return
             campos = []
             for controle in Desktop(backend='win32').window(handle=pagina).descendants():
                 if not controle.is_visible() or 'EDIT' not in controle.class_name().upper():
@@ -1224,7 +1236,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if not cnj_digitalizacao.confere_campos(campos, numero):
                 regiao = observacao.normalizar_regiao((max(0,rotulo.left-4),max(0,rotulo.top),640,85),self.pg.size())
                 self.verificar()
-                linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar,tempo=6)
+                try:
+                    linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar,tempo=6)
+                except principal.ParadaSolicitada:
+                    raise
+                except RuntimeError as exc:
+                    self.log('Leitura visual dos campos indisponível: '+str(exc))
+                    linhas=[]
                 if navegacao.localizar_pagina(self,'Digitalização de Peças Processuais') != pagina:
                     raise RuntimeError('A janela mudou durante a reconferência do processo na Digitalização.')
                 palavras = [p for linha in linhas for p in (linha.get('words') or [linha])]

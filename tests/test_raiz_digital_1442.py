@@ -48,4 +48,12 @@ class Entrada(Base):
    x.conferir_processo_recuperado({'processo':'1614023-76.2018.8.26.0090'},autos=False)
   x.conferir_raiz_digitalizacao.assert_called_once_with(7,'16140237620188260090')
   self.assertFalse(x._exigir_reconferencia)
+ def test_rotulo_ambiguo_tambem_permite_raiz(self):
+  x=self.motor;x.fechar_dialogo_pendencias_sem_encerrar=Mock()
+  x.localizar_rotulo_processo=Mock(side_effect=RuntimeError('Mais de um alvo'))
+  x.conferir_raiz_digitalizacao=Mock(return_value=True)
+  with patch.dict(sys.modules,pywinauto=NS(Desktop=Mock())),patch.object(m.navegacao,'localizar_pagina',return_value=7),patch.object(m.navegacao,'conferir_pagina'):
+   x.conferir_processo_recuperado({'processo':'1614023-76.2018.8.26.0090'},autos=False)
+  x.conferir_raiz_digitalizacao.assert_called_once_with(7,'16140237620188260090')
+  self.assertFalse(x._exigir_reconferencia)
 if __name__=='__main__':unittest.main()
