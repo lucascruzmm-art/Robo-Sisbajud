@@ -1273,6 +1273,10 @@
   },
   "tempo_1_4_44": {
     "pausa_apos_colar_codigo_antes_enter_segundos": 0.5,
-    "pausa_antes_digitar_fluxo_total_segundos": 0.5
+    "pausa_antes_digitar_fluxo_total_segundos": 0.5,
+    "intervalo_verificacao_consulta_segundos": 0.25,
+    "limite_resultado_consulta_segundos": 7.5,
+    "pausa_apos_espaco_segundos": 0.25,
+    "limite_conferencia_caixa_segundos": 0.75
   }
 }

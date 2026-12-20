@@ -17,9 +17,9 @@ HISTORICO = BASE / 'historico_observacoes.csv'
 
 BG, BLUE = '#e6e6e6', '#005a9e'
 
-TEMPO_CONSULTA = 15
+TEMPO_CONSULTA = 7.5
 MAX_TENTATIVAS_CONSULTA = 3
-INTERVALO_VERIFICACAO = .5
+INTERVALO_VERIFICACAO = .25
 
 ALVOS = {
     'obs_fluxo': (

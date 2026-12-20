@@ -357,8 +357,8 @@ class ConsultaConferida:
             self.conferir_caixa_da_linha(caixa)
             self.log('Seleção: Espaço '+str(tentativa)+'/2; conferir se a caixa ficou marcada.')
             self.pg.press('space')
-            self.aguardar(.5)
-            if self.aguardar_caixa_marcada(caixa,tempo=1.5):
+            self.aguardar(.25)
+            if self.aguardar_caixa_marcada(caixa,tempo=.75):
                 self.log('Caixa marcada e conferida após '+str(tentativa)+' Espaço(s).')
                 return
             atual,estado,_ = self.caixa_resultado_visivel()
@@ -376,7 +376,7 @@ class ConsultaConferida:
         self.conferir_caixa_da_linha(caixa)
         self.log('Dois Espaços não marcaram a caixa. Tentar um clique no centro e conferir.')
         self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
-        self.aguardar(.5)
+        self.aguardar(.25)
         if self.aguardar_caixa_marcada(caixa,tempo=5):
             self.log('Caixa marcada e conferida após o clique.')
             return
