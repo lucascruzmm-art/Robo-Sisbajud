@@ -1304,7 +1304,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             pyperclip.copy(codigo)
             self.conferir_foco_codigo(caixa, hwnd)
             self.pg.hotkey('ctrl', 'v')
-            self.aguardar(1)
+            self.aguardar(.5)
             # Não tentar copiar a célula nem procurar novamente codigo.png:
             # a grade não expõe sua leitura e o filtro muda a aparência.
             self.conferir_foco_codigo(caixa, hwnd)

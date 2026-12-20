@@ -1,5 +1,5 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.43",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.44",
   "data": "2026-12-17",
   "revisao": "limpar_digitalizacao_alt_l",
   "situacao": "atualizacao_solicitada_pelo_usuario",
@@ -1270,5 +1270,8 @@
   },
   "aviso_1_4_43": {
     "sinais_sonoros_na_pausa_por_erro_saj": 3
+  },
+  "tempo_1_4_44": {
+    "pausa_apos_colar_codigo_antes_enter_segundos": 0.5
   }
 }
