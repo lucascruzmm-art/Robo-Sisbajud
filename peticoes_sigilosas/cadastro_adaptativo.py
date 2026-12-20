@@ -380,12 +380,22 @@ class CadastroAdaptativo:
   return super().preparar_retomada_cadastro(reabrir=reabrir)
  def confirmar_fechamento_cadastro(self,pagina,tempo=5):
   import win32gui as w
-  limite=time.monotonic()+tempo
+  inicio=time.monotonic();limite=inicio+tempo;repetiu=False
   while w.IsWindow(pagina) and w.IsWindowVisible(pagina):
    self.verificar()
-   if time.monotonic()>=limite:raise RuntimeError('Alt+F/Fechar enviado, mas o cadastro continua aberto. F5 não enviado.')
+   if not repetiu and time.monotonic()-inicio>=.75 and w.IsWindowEnabled(pagina):
+    try:
+     self.contexto()
+    except self.api_peticoes.ContextoIndisponivel:
+     pass
+    else:
+     import atalhos_saj
+     atalhos_saj.enviar(self,'Fechar',pagina,pid=getattr(self,'pid',None))
+     repetiu=True
+     self.log('Cadastro continua aberto; alternativa Alt+F enviada ao mesmo formulário.')
+   if time.monotonic()>=limite:raise RuntimeError('O cadastro continua aberto após Fechar e a alternativa Alt+F; atualização não iniciada.')
    self.aguardar(.1)
-  self.log('Fechamento real do cadastro confirmado pelo Windows; F5 liberado somente nos autos.')
+  self.log('Cadastro fechado; retornar ao processo aberto para atualizar a página.')
  def executar_no_processo_atual(self):
   resultado=super().executar_no_processo_atual()
   if self.nao_identificadas:

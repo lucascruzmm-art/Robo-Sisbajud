@@ -203,6 +203,7 @@ def retornar_autos_apos_liberacao(motor,tempo=6):
                     and p.GetWindowThreadProcessId(raiz)[1]==pid)
         if disponivel:
             if ativo and (w.GetAncestor(ativo,2) or ativo)==raiz and p.GetWindowThreadProcessId(ativo)[1]==pid:
+                motor.ativar_autos()
                 return
             if not avisou:
                 motor.log('Liberação encerrada; devolver foco aos autos conhecidos antes de Limpar, sem repetir a assinatura.')

@@ -59,7 +59,7 @@ class Cadastro(unittest.TestCase):
  def test_titulo_invisivel_nao_basta_cadastro_continua_aberto(self):
   with self.assertRaisesRegex(RuntimeError,'cadastro continua aberto'):
    self.x.clicar('fechar');self.x.tecla('f5')
-  self.x.integrador.atualizar_processo_apos_peticoes.assert_not_called();self.x.pg.hotkey.assert_called_once()
+  self.x.integrador.atualizar_processo_apos_peticoes.assert_not_called();self.assertEqual(self.x.pg.hotkey.call_count,2)
  def test_estado_desabilitado_nao_e_nomeado_sem_sigilo(self):
   self.desabilitado.add(3);self.assertEqual(self.x.esperar_dados(),(None,None,None));self.assertIn('realmente desabilitado',self.x._motivo_leitura);self.assertGreaterEqual(self.clock,3)
 if __name__=='__main__':unittest.main()

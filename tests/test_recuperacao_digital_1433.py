@@ -9,7 +9,7 @@ m=base.m
 class Rota(base.Base):
  def preparar(self,digital=True,observacao=False):
   x=self.motor;x._rota_documental_digital=True;x._acao_retomada='observacao' if observacao else 'peticoes'
-  x._acao_gravacao_incerta=None;x.tela_atual='cadastro_peticoes';x.autos_hwnd=7
+  x._origem_documentos='digitalizacao';x._acao_gravacao_incerta=None;x.tela_atual='cadastro_peticoes';x.autos_hwnd=7
   x.concluidas=['juntada'];x.resumos_acoes={'juntada':{'quantidade':1}}
   x.peticoes_correntes=NS(localizar_cadastro_nativo=lambda:8,clicar=Mock())
   x.observador=NS(fechar_editor_apos_erro=Mock());x.fechar_digitalizacao=Mock();x.garantir_fluxo=Mock()

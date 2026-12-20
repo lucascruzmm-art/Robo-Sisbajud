@@ -1103,7 +1103,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                               and getattr(self,'_origem_documentos',None)=='digitalizacao')
             self._processo_documental_preservado = mesmo_processo
             self.esquecer_pagina_documentos()
-            self._digitalizacao_recuperada=digital is not None
+            self._digitalizacao_recuperada=mesmo_processo
             self._usar_autos_recuperacao=False
             self._liberacao_concluida_aguarda_limpeza=False
             self.decisao_pendente=False
@@ -1412,6 +1412,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual = 'digitalizacao'
 
     def fechar_digitalizacao(self):
+        if (getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
+                and getattr(self,'autos_hwnd',None)):
+            navegacao.retornar_autos_apos_liberacao(self)
         import atalhos_saj as atalhos
         import win32gui as w
         pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
