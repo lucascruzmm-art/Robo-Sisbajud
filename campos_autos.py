@@ -22,7 +22,8 @@ def rotulo_nativo(pagina):
         l,y,r,z=w.GetWindowRect(h)
         if not (e<=l<min(d,e+300) and t<=y<min(b,t+220) and 8<=z-y<=40 and 20<=r-l<=300):return
         sobre=w.WindowFromPoint(((l+r)//2,(y+z)//2))
-        if sobre==h or w.IsChild(h,sobre):achados.append(Box(l,y,min(40,r-l),z-y))
+        if (sobre and (sobre==pagina or w.IsChild(pagina,sobre))
+                and p.GetWindowThreadProcessId(sobre)[1]==pid):achados.append(Box(l,y,min(40,r-l),z-y))
     w.EnumChildWindows(pagina,ler,None)
     return achados[0] if len(achados)==1 else None
 

@@ -16,6 +16,9 @@ class Campos(unittest.TestCase):
   with patch.dict(sys.modules,self.mods),patch.object(c,'texto_nativo',return_value=self.texto):return c.vazio_nativo(2,Box(4,130,96,24))
  def test_rotulo_da_pagina_confirmada(self):
   with patch.dict(sys.modules,self.mods):self.assertEqual(c.rotulo_nativo(2),Box(4,110,40,16))
+ def test_hit_test_da_legenda_pode_retornar_pagina(self):
+  self.w.WindowFromPoint=lambda pt:2
+  with patch.dict(sys.modules,self.mods):self.assertEqual(c.rotulo_nativo(2),Box(4,110,40,16))
  def test_campo_vazio_mesmo_com_foro_preenchido(self):self.assertTrue(self.ler())
  def test_numero_antigo_impede_proximo(self):
   self.texto='1586818-72.2018';self.assertFalse(self.ler())
