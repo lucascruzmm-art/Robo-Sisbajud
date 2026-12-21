@@ -63,6 +63,8 @@ def esperada(janela, fase, recuperando=False):
             and any(t in fase for t in ('CONSULTAR','CONSULTA','AGUARDAR A LINHA'))
             and classificar(janela) == 'desconhecida'):
         return True  # Progresso da consulta: só esperar; nunca enviar teclas ao aviso.
+    if recuperando and titulo=='IMPORTAR ARQUIVO' and fase=='CANCELAR IMPORTADOR SEM ENVIO DE PDF':
+        return True  # Cancelamento limitado ao HWND/PID cujo comando Abrir não foi enviado.
     if recuperando:
         return (titulo in ('PENDENCIAS E PRAZOS','PENDENCIAS E PRAZOS DO PROCESSO') or
                 (titulo == 'OBSERVACAO' and 'OBSERVACAO' in fase

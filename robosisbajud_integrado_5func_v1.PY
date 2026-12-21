@@ -1093,6 +1093,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
             raise RuntimeError('Gravação sem confirmação: conferir no SAJ antes de reconstruir ou reenviar a ação.')
         import juntada_pendente
         juntada_pendente.impedir_navegacao(self)
+        sem_envio=getattr(self,'_importador_sem_envio',None)
+        if sem_envio:
+            import importador_resiliente
+            importador_resiliente.cancelar_sem_envio(self,*sem_envio)
+            self._importador_sem_envio=None
         navegacao.reativar_saj(self)
         if getattr(self,'_liberacao_concluida_aguarda_limpeza',False) and getattr(self,'autos_hwnd',None):
             navegacao.retornar_autos_apos_liberacao(self)
@@ -1364,7 +1369,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.clicar('importar', pausa=.5)
         self.preencher_codigo_documento(codigo)
         self.etapa('importar o PDF correspondente')
-        principal.importar_pdf(registro['pdf'], self.verificar, self.aguardar, self.log)
+        import importador_resiliente
+        try:
+            principal.importar_pdf(registro['pdf'], self.verificar, self.aguardar, self.log)
+        except importador_resiliente.ImportacaoNaoEnviada as exc:
+            self._importador_sem_envio=(exc.hwnd,exc.pid)
+            self._juntada_pendente=None
+            self._juntada_iniciada=False
+            raise
         self._juntada_pendente['importado']=True
         import juntada_pendente
         return juntada_pendente.concluir(self,registro,navegacao.localizar_pagina,navegacao.conferir_pagina,comando_rodape_nativo)

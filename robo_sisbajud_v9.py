@@ -857,22 +857,8 @@ def importar_pdf(caminho, verificar, aguardar, registrar):
     campo.set_edit_text(arquivo.name)
     aguardar(1)
 
-    if campo.window_text() != arquivo.name:
-        raise RuntimeError(
-            'Nome do PDF não confere. Enter não enviado.'
-        )
-
-    verificar()
-    campo.set_focus()
-
-    if not campo.has_focus() or campo.window_text() != arquivo.name:
-        raise RuntimeError(
-            'Foco ou nome do PDF não conferem. Enter não enviado.'
-        )
-
-    verificar()
-    registrar('PDF conferido: ' + arquivo.name)
-    campo.type_keys('{ENTER}', set_foreground=False)
+    from importador_resiliente import confirmar
+    confirmar(janela,campo,arquivo.name,verificar,aguardar,registrar)
     aguardar(1)
 
     limite = time.monotonic() + 15
