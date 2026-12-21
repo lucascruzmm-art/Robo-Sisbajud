@@ -3747,6 +3747,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._limite_recuperacao=None
         tentativas_sem_processo=0
         try:
+            if getattr(self,'_importador_sem_envio',None):
+                self.etapa('cancelar importador sem envio de PDF')
             while True:
                 try:
                     self.verificar()
