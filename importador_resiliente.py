@@ -33,9 +33,10 @@ def confirmar(janela,campo,nome,verificar,aguardar,registrar):
     for tentativa in range(1,4):
         conferir()
         try:
-            janela.set_focus()
+            if not dialogo_ativo(h):
+                w.SetForegroundWindow(w.GetAncestor(h,2) or h)
             if campo.window_text()!=nome:campo.set_edit_text(nome)
-        except (RuntimeError,OSError):
+        except (RuntimeError,OSError,getattr(w,'error',OSError)):
             registrar('Importador: janela/nome temporariamente indisponível; abertura ainda não enviada.')
         aguardar(.1);conferir()
         if dialogo_ativo(h) and campo.window_text()==nome:

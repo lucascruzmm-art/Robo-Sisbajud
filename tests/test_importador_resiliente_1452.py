@@ -7,7 +7,7 @@ import saj_continuidade as continuidade
 class Importador(unittest.TestCase):
  def setUp(self):
   self.ativo=7;self.visivel=True;self.clock=0.;self.foco=False;self.nome='arquivo.pdf';self.apos=0
-  self.w=NS(GetForegroundWindow=lambda:self.ativo,IsWindow=lambda h:True,IsWindowVisible=lambda h:self.visivel,IsWindowEnabled=lambda h:True,GetWindowText=lambda h:'Importar arquivo',PostMessage=Mock(side_effect=lambda *a:setattr(self,'visivel',False)),GetAncestor=lambda h,f:h,GetWindowRect=lambda h:(0,0,800,600),WindowFromPoint=lambda pt:7,IsChild=lambda h,x:False)
+  self.w=NS(GetForegroundWindow=lambda:self.ativo,IsWindow=lambda h:True,IsWindowVisible=lambda h:self.visivel,IsWindowEnabled=lambda h:True,GetWindowText=lambda h:'Importar arquivo',PostMessage=Mock(side_effect=lambda *a:setattr(self,'visivel',False)),GetAncestor=lambda h,f:h,GetWindowRect=lambda h:(0,0,800,600),WindowFromPoint=lambda pt:7,IsChild=lambda h,x:False,SetForegroundWindow=Mock())
   self.mods={'win32gui':self.w,'win32process':NS(GetWindowThreadProcessId=lambda h:(1,42))}
   self.janela=Mock(handle=7);self.janela.window_text.return_value='Importar arquivo';self.janela.is_visible.return_value=True;self.janela.is_enabled.return_value=True;self.janela.descendants.return_value=[]
   self.campo=Mock();self.campo.window_text.side_effect=lambda:self.nome;self.campo.has_focus.side_effect=lambda:self.foco;self.campo.is_visible.return_value=True;self.campo.is_enabled.return_value=True
@@ -20,13 +20,13 @@ class Importador(unittest.TestCase):
   def foco():
    self.apos+=1
    if self.apos>=2:self.ativo=7
-  self.janela.set_focus.side_effect=foco
+  self.w.SetForegroundWindow.side_effect=lambda *a:foco()
   self.assertEqual(self.confirmar(),'atalho');self.janela.type_keys.assert_called_once_with('%a',set_foreground=False)
  def test_botao_abrir_quando_focus_nao_confirma(self):
   botao=Mock();botao.control_id.return_value=1;botao.class_name.return_value='Button';botao.window_text.return_value='&Abrir';self.janela.descendants.return_value=[botao]
   self.assertEqual(self.confirmar(),'botao');botao.click_input.assert_called_once();self.campo.type_keys.assert_not_called()
  def test_erro_transitorio_ao_focar_pode_recuperar(self):
-  self.janela.set_focus.side_effect=RuntimeError('foco transitório')
+  self.w.SetForegroundWindow.side_effect=RuntimeError('foco transitório')
   self.assertEqual(self.confirmar(),'atalho');self.janela.type_keys.assert_called_once()
  def test_nome_corrigido_antes_envio(self):
   self.nome='outro.pdf';self.foco=True;self.campo.set_edit_text.side_effect=lambda x:setattr(self,'nome',x)
