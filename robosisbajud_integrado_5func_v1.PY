@@ -1092,6 +1092,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if getattr(self,'_acao_gravacao_incerta',None):
             raise RuntimeError('Gravação sem confirmação: conferir no SAJ antes de reconstruir ou reenviar a ação.')
         import juntada_pendente
+        if getattr(self,'_juntada_pendente',None):self.recuperar_salvamento_juntada()
         juntada_pendente.impedir_navegacao(self)
         sem_envio=getattr(self,'_importador_sem_envio',None)
         if sem_envio:
@@ -1381,6 +1382,23 @@ class MotorIntegrado(MotorPrincipalAprovado):
         import juntada_pendente
         return juntada_pendente.concluir(self,registro,navegacao.localizar_pagina,navegacao.conferir_pagina,comando_rodape_nativo)
 
+    def reativar_juntada_pendente(self,pagina):
+        import juntada_pendente
+        return juntada_pendente.reativar_pagina(self,pagina)
+
+    def recuperar_salvamento_juntada(self):
+        import juntada_pendente
+        pendente=getattr(self,'_juntada_pendente',None)
+        if not pendente or not pendente.get('importado'):return
+        registro=getattr(self,'registro_corrente',None)
+        if not registro or registro.get('processo')!=pendente.get('processo'):
+            juntada_pendente.impedir_navegacao(self)
+        self.log('Recuperação: concluir somente o salvamento da importação identificada; não reenviar PDF.')
+        self.executar_acao(registro,self.acoes_integradas,'juntada',lambda:juntada_pendente.concluir(self,registro,navegacao.localizar_pagina,navegacao.conferir_pagina,comando_rodape_nativo))
+        self._falhas_funcoes.discard('juntada')
+        self.falhas_acoes[:]=[f for f in self.falhas_acoes if not f.startswith(principal.NOMES_ACOES['juntada']+':')]
+        self.registrar_resultado_funcao(registro,'juntada','Concluído',texto_resumo_acao('juntada',self.resumos_acoes.get('juntada',{})))
+
     def ler_painel_juntada(self,imagem):
         return ler_arvore_com_ocr_windows(imagem,self.verificar,tempo=3)
 
@@ -1395,8 +1413,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 if not nativo[2]:raise atalhos.BotaoDesabilitado('Salvar da Digitalização está desabilitado.')
                 return nativo[1]
             return self.localizar('salvar',tempo=1,opcional=True,regiao=regiao)
+        def antes_envio(via):
+            self._acao_gravacao_incerta='juntada'
+            pendente=getattr(self,'_juntada_pendente',None)
+            if pendente and pendente.get('importado'):
+                pendente['salvar_enviado']=True;pendente['estado']='enviado'
+                self.fase='aguardar salvamento da peça importada'
+                self.evento('fase',self.fase)
+                self.log('Juntada: iniciando envio de Salvar por '+via+' na página identificada.')
         via=atalhos.acionar(self,'Salvar',pagina,buscar,validar_clique=self.saj_disponivel,pausa=pausa,
-            antes=lambda via:setattr(self,'_acao_gravacao_incerta','juntada'))
+            antes=antes_envio)
         if via=='atalho':
             limite=time.monotonic()+5
             while True:
@@ -3749,6 +3775,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         try:
             if getattr(self,'_importador_sem_envio',None):
                 self.etapa('cancelar importador sem envio de PDF')
+            elif (getattr(self,'_juntada_pendente',None) or {}).get('salvar_enviado'):
+                self.etapa('aguardar salvamento da peça importada')
             while True:
                 try:
                     self.verificar()

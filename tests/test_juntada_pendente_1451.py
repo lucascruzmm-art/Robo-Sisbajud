@@ -6,8 +6,10 @@ import juntada_pendente as j
 class Pendente(unittest.TestCase):
  def setUp(self):
   self.clock=0.;self.r={'processo':'1500018-07.2019.8.26.0090','pdf':'arquivo.pdf','codigo':'938'}
+  self.enviado=False
   self.x=NS(_juntada_pendente=dict(self.r,pagina=7,importado=True,salvar_enviado=False),_juntada_iniciada=True,_acao_gravacao_incerta=None,verificar=Mock(),log=Mock(),etapa=Mock(),clicar=Mock(),aguardar=self.esperar,pausar_indisponibilidade=Mock(side_effect=RuntimeError('pausa')))
-  self.pagina=Mock(return_value=7);self.conferir=Mock();self.comando=Mock(return_value=(9,None,False))
+  self.x.clicar.side_effect=lambda *a,**k:setattr(self,'enviado',True)
+  self.pagina=Mock(return_value=7);self.conferir=Mock();self.comando=Mock(side_effect=lambda *a:(9,None,not self.enviado))
  def esperar(self,t):self.clock+=t
  def concluir(self,via='texto nativo do cabeçalho'):
   with patch.object(j.time,'monotonic',lambda:self.clock),patch.object(j,'reconhecer_painel',return_value=via):return j.concluir(self.x,self.r,self.pagina,self.conferir,self.comando,tempo=1)
@@ -17,7 +19,7 @@ class Pendente(unittest.TestCase):
   self.comando.side_effect=lambda *a:(9,None,self.clock<.8)
   self.concluir();self.assertGreaterEqual(self.clock,.8);self.x.clicar.assert_called_once()
  def test_salvar_permanece_ativo_bloqueia_navegacao(self):
-  self.comando.return_value=(9,None,True)
+  self.comando.side_effect=None;self.comando.return_value=(9,None,True)
   with self.assertRaisesRegex(RuntimeError,'Salvar continua ativo'):self.concluir()
   with self.assertRaisesRegex(RuntimeError,'pausa'):j.impedir_navegacao(self.x)
   self.x.clicar.assert_called_once()
@@ -38,8 +40,8 @@ class Pendente(unittest.TestCase):
   with self.assertRaisesRegex(RuntimeError,'importação identificada'):self.concluir()
   self.x.clicar.assert_not_called()
  def test_nao_reenvia_salvar(self):
-  self.x._juntada_pendente['salvar_enviado']=True
-  with self.assertRaisesRegex(RuntimeError,'Salvar já foi enviado'):self.concluir()
+  self.x._juntada_pendente['salvar_enviado']=True;self.enviado=True
+  self.assertIn('juntado e salvo',self.concluir())
   self.x.clicar.assert_not_called()
  def test_parada_manual_preservada(self):
   self.x.verificar.side_effect=RuntimeError('parada manual')
