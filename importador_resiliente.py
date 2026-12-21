@@ -5,6 +5,20 @@ class ImportacaoNaoEnviada(RuntimeError):
     def __init__(self,mensagem,hwnd,pid):
         super().__init__(mensagem);self.hwnd=hwnd;self.pid=pid
 
+def dialogo_ativo(hwnd):
+    """Aceita o importador filho da moldura ativa; não atravessa outra página."""
+    import win32gui as w
+    import win32process as p
+    ativo=w.GetForegroundWindow()
+    if not ativo or not w.IsWindow(hwnd) or not w.IsWindowVisible(hwnd) or not w.IsWindowEnabled(hwnd):return False
+    if p.GetWindowThreadProcessId(ativo)[1]!=p.GetWindowThreadProcessId(hwnd)[1]:return False
+    raiz=w.GetAncestor(hwnd,2) or hwnd
+    if (w.GetAncestor(ativo,2) or ativo)!=raiz:return False
+    if not w.IsWindowEnabled(raiz):return False
+    e,t,d,b=w.GetWindowRect(hwnd)
+    sobre=w.WindowFromPoint((int((e+d)//2),int((t+b)//2)))
+    return bool(sobre and (sobre==hwnd or w.IsChild(hwnd,sobre)))
+
 def confirmar(janela,campo,nome,verificar,aguardar,registrar):
     import win32gui as w
     import win32process as p
@@ -21,34 +35,28 @@ def confirmar(janela,campo,nome,verificar,aguardar,registrar):
         try:
             janela.set_focus()
             if campo.window_text()!=nome:campo.set_edit_text(nome)
-            campo.set_focus()
         except (RuntimeError,OSError):
-            registrar('Importador: foco temporariamente indisponível; abertura ainda não enviada.')
+            registrar('Importador: janela/nome temporariamente indisponível; abertura ainda não enviada.')
         aguardar(.1);conferir()
-        if w.GetForegroundWindow()==h and campo.window_text()==nome and campo.has_focus():
-            # Depois desta linha, uma falha tem resultado incerto: nunca reabrir automaticamente.
-            registrar('PDF conferido: '+nome)
-            campo.type_keys('{ENTER}',set_foreground=False)
-            return 'enter'
-        registrar('Importador: conferir foco e nome novamente — tentativa '+str(tentativa)+'/3; abertura ainda não enviada.')
-        if tentativa<3:
-            try:campo.click_input()
-            except (RuntimeError,OSError):pass
-            aguardar(.1)
-    # O botão Abrir dispensa foco no Edit, mas exige nome exato e diálogo ativo.
-    conferir()
-    if w.GetForegroundWindow()==h and campo.window_text()==nome:
-        botoes=[b for b in janela.descendants() if b.control_id()==1
-                and b.class_name().upper()=='BUTTON' and b.is_visible() and b.is_enabled()
-                and b.window_text().replace('&','').strip().casefold() in ('abrir','open')]
-        if len(botoes)==1:
+        if dialogo_ativo(h) and campo.window_text()==nome:
+            botoes=[b for b in janela.descendants() if b.control_id()==1
+                    and 'BUTTON' in b.class_name().upper() and b.is_visible() and b.is_enabled()
+                    and b.window_text().replace('&','').strip().casefold() in ('abrir','open')]
+            if len(botoes)>1:
+                raise ImportacaoNaoEnviada('Mais de um botão Abrir; abertura não enviada.',h,pid)
             conferir()
-            if w.GetForegroundWindow()==h and campo.window_text()==nome:
-                registrar('PDF conferido: '+nome+'; confirmar pelo botão Abrir do importador.')
+            if not dialogo_ativo(h) or campo.window_text()!=nome:continue
+            registrar('PDF conferido: '+nome)
+            if botoes:
+                registrar('Importador: confirmar pelo botão Abrir, sem exigir foco no campo Nome.')
                 botoes[0].click_input()
                 return 'botao'
-    motivo=('Nome do PDF não confere' if campo.window_text()!=nome else 'Foco do campo Nome não confirmado')
-    raise ImportacaoNaoEnviada(motivo+' após três tentativas e alternativa Abrir; abertura não enviada.',h,pid)
+            registrar('Importador: botão Abrir não localizado; confirmar por Alt+A no importador conferido.')
+            janela.type_keys('%a',set_foreground=False)
+            return 'atalho'
+        registrar('Importador: conferir janela e nome novamente — tentativa '+str(tentativa)+'/3; abertura ainda não enviada.')
+    motivo=('Nome do PDF não confere' if campo.window_text()!=nome else 'Importador não está visível na janela ativa')
+    raise ImportacaoNaoEnviada(motivo+' após três tentativas; abertura não enviada.',h,pid)
 
 def cancelar_sem_envio(motor,hwnd,pid,tempo=3):
     import win32gui as w
@@ -59,7 +67,7 @@ def cancelar_sem_envio(motor,hwnd,pid,tempo=3):
         raise RuntimeError('A janela do importador mudou; cancelamento não enviado.')
     motor.etapa('cancelar importador sem envio de PDF')
     motor.verificar()
-    if w.GetForegroundWindow()!=hwnd or not w.IsWindowEnabled(hwnd):
+    if not dialogo_ativo(hwnd):
         raise RuntimeError('Importador não está ativo ou está bloqueado; cancelamento não enviado.')
     w.PostMessage(hwnd,0x0010,0,0)
     limite=time.monotonic()+tempo
