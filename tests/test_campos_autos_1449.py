@@ -34,7 +34,7 @@ class Campos(unittest.TestCase):
 class Colunas(unittest.TestCase):
  def test_somente_entradas_utilizadas(self):
   classe=resultados.criar_aplicativo(object,{})
-  for acoes,entradas in [(('peticoes','sigilo','liberacao'),('processo',)),(('juntada',),('processo','codigo')),(('observacao',),('processo','status')),(('juntada','observacao'),('processo','status','codigo'))]:
+  for acoes,entradas in [(('peticoes','sigilo','liberacao'),('processo',)),(('juntada',),('processo','status','codigo')),(('observacao',),('processo','status')),(('juntada','observacao'),('processo','status','codigo'))]:
    with self.subTest(acoes=acoes):
     app=object.__new__(classe);app.acoes_vars={a:NS(get=lambda a=a:a in acoes) for a in resultados.ORDEM};app.tabela=Mock();app.desenhar_resultados_saj=Mock()
     app.atualizar_colunas_saj()

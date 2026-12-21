@@ -1,5 +1,5 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.49",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.50",
   "data": "2026-12-17",
   "revisao": "limpar_digitalizacao_alt_l",
   "situacao": "atualizacao_solicitada_pelo_usuario",
@@ -1303,5 +1303,14 @@
     "limpeza_leitura_nativa_com_alternativa_visual": true,
     "colunas_entradas_por_funcao": true,
     "validacao_real_pendente": true
+  },
+  "status_1_4_50": {
+    "visivel_com_juntada_ou_observacao": true,
+    "cabecalhos_aceitos": [
+      "STATUS",
+      "RESULTADO",
+      "OBSERVAÇÃO"
+    ],
+    "coluna_unica_compartilhada": true
   }
 }

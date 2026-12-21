@@ -218,10 +218,10 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
     try:
         linhas = iter(livro.active.values)
         nomes = [principal.normalizar(valor) for valor in next(linhas, ())]
-        if not any(n in nomes for n in ('OBSERVACAO', 'STATUS')):
-            raise ValueError('Para Mudar observação, inclua a coluna Observação.')
-        propria = 'OBSERVACAO' in nomes
-        coluna = nomes.index('OBSERVACAO') if propria else nomes.index('STATUS')
+        if not any(n in nomes for n in ('OBSERVACAO', 'STATUS', 'RESULTADO')):
+            raise ValueError('Para Mudar observação, inclua a coluna STATUS, RESULTADO ou OBSERVAÇÃO.')
+        propria = 'OBSERVACAO' in nomes and any(n in nomes for n in ('STATUS','RESULTADO'))
+        coluna = next(nomes.index(n) for n in ('OBSERVACAO','STATUS','RESULTADO') if n in nomes)
         originais = {}
         for numero, linha in enumerate(linhas, 2):
             valor = linha[coluna] if coluna < len(linha) else None

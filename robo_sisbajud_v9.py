@@ -634,16 +634,14 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
                 'numero do processo ou Processo.'
             )
 
-        if juntar and not any(n in cabecalhos for n in ('STATUS', 'OBSERVACAO')):
+        if juntar and not any(n in cabecalhos for n in ('STATUS', 'RESULTADO', 'OBSERVACAO')):
             raise ValueError(
                 'Para Juntar PDF, a planilha também precisa '
-                'do cabeçalho status.'
+                'do cabeçalho STATUS, RESULTADO ou OBSERVAÇÃO.'
             )
 
-        coluna_status = (
-            cabecalhos.index('STATUS') if 'STATUS' in cabecalhos
-            else cabecalhos.index('OBSERVACAO') if 'OBSERVACAO' in cabecalhos else None
-        )
+        coluna_status = next((cabecalhos.index(nome) for nome in
+                              ('STATUS', 'RESULTADO', 'OBSERVACAO') if nome in cabecalhos), None)
 
         vistos = set()
         resultado = []
