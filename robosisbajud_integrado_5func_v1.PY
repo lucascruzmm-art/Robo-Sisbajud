@@ -2302,8 +2302,34 @@ class MotorIntegrado(MotorPrincipalAprovado):
         relativo = getattr(self, 'autos_rotulo_relativo', None)
         hwnd = getattr(self, 'autos_hwnd', None)
         contextos = ('autos','abrindo_autos','cadastro_peticoes','verificando_peticoes')
-        if getattr(self, 'tela_atual', '') not in contextos or relativo is None:
+        if getattr(self, 'tela_atual', '') not in contextos or (relativo is None and getattr(self,'_origem_documentos',None)=='digitalizacao'):
             return super().localizar_rotulo_processo(tempo=tempo,opcional=opcional)
+        if relativo is None:
+            import campos_autos
+            limite_rotulo=time.monotonic()+tempo
+            while True:
+                self.verificar()
+                caixa=campos_autos.rotulo_nativo(hwnd)
+                if caixa is None and tempo>0 and campos_autos.contexto(hwnd):
+                    e,t,d,b=win32gui.GetWindowRect(hwnd)
+                    regiao=(e,t,min(350,d-e),min(220,b-t))
+                    linhas=ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar)
+                    candidatos=[]
+                    for linha in linhas:
+                        for palavra in linha.get('words',[]):
+                            if principal.normalizar(palavra['text']).rstrip(':')=='PROCESSO':
+                                candidatos.append(Box(e+int(palavra['left']),t+int(palavra['top']),min(40,int(palavra['width'])),int(palavra['height'])))
+                    if len(candidatos)==1:caixa=candidatos[0]
+                if caixa is not None:
+                    e,t,d,b=win32gui.GetWindowRect(hwnd)
+                    relativo=(int(caixa.left-e),int(caixa.top-t),int(caixa.width),int(caixa.height))
+                    self.autos_rotulo_relativo=relativo
+                    break
+                restante=limite_rotulo-time.monotonic()
+                if restante<=0:
+                    if opcional:return None
+                    raise RuntimeError('Campo Processo dos Autos não identificado no cabeçalho da página confirmada; nenhuma busca da Digitalização foi usada.')
+                self.aguardar(min(.1,restante))
         limite = time.monotonic()+tempo
         reaprendido = False
         while True:
@@ -2389,6 +2415,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if campo is not None:
                 if not self.saj_disponivel(campo):return None
                 self.verificar()
+                import campos_autos
+                nativo=campos_autos.vazio_nativo(self.autos_hwnd,campo)
+                if nativo is not None:return nativo
                 captura=self.pg.screenshot(region=tuple(map(int,campo)))
                 return principal.campo_limpo_visual(captura,(min(20,int(campo.width)//2),int(campo.height)//2))
         return super().verificar_campo_limpo_visual(rotulo)
@@ -3277,7 +3306,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         try:
             motor.ativar_saj()
             motor.executar_no_processo_atual()
-            self.localizar_rotulo_processo(tempo=15)
+            self.ativar_autos()
             self.tela_atual = 'autos'
             return motor.resumo()
         except principal.ParadaSolicitada as exc:
@@ -3747,6 +3776,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 if recuperar:self.cancelar_importacao_aberta()
                 pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
             self.etapa('limpar o campo Processo para o próximo número')
+            if tela=='autos':self.localizar_rotulo_processo(tempo=3,opcional=True)
             def conferir():
                 if getattr(self,'tela_atual','')!=tela:
                     raise RuntimeError('A tela mudou durante a limpeza; próximo número ainda não preenchido.')

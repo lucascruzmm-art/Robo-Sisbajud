@@ -12,10 +12,13 @@ def limpar_processo(motor, *, conferir, ler_vazio, clicar, atalho):
     clicar retorna 'clique' ou 'atalho'. O atalho pode ser usado diretamente
     quando o botão não está acessível. Falha/pausa nunca vira sucesso.
     """
+    ultima_leitura=None
     def vazio():
+        nonlocal ultima_leitura
         motor.verificar()
         conferir()
-        return ler_vazio() is True
+        ultima_leitura=ler_vazio()
+        return ultima_leitura is True
 
     if vazio():
         motor.log('Campo Processo já vazio; pronto para o próximo número.')
@@ -38,5 +41,6 @@ def limpar_processo(motor, *, conferir, ler_vazio, clicar, atalho):
                 via = 'atalho'
                 limite = time.monotonic() + TEMPO_ATALHO
                 continue
+            motor.log('Limpeza: leitura do campo inconclusiva; não foi possível verificar o conteúdo.' if ultima_leitura is None else 'Limpeza: o campo ainda contém número ou conteúdo não vazio.')
             raise RuntimeError('Limpeza do campo Processo não confirmada após Limpar/Alt+L; próximo número ainda não preenchido.')
         motor.aguardar(min(INTERVALO, restante))

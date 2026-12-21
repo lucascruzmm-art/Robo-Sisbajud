@@ -45,7 +45,8 @@ def criar_aplicativo(Base,contexto):
         def atualizar_colunas_saj(self):
             acoes=tuple(a for a in ORDEM if self.acoes_vars[a].get())
             self._saj_acoes_visiveis=acoes
-            self.tabela.configure(displaycolumns=('processo','status','codigo')+tuple('func_'+a for a in acoes)+('resultado',))
+            entradas=('processo',)+(('status',) if 'observacao' in acoes else ())+ (('codigo',) if 'juntada' in acoes else ())
+            self.tabela.configure(displaycolumns=entradas+tuple('func_'+a for a in acoes)+('resultado',))
             self.desenhar_resultados_saj()
         def receber_resultado_funcao(self,iid,acao,payload):
             if iid not in self.registros:return
