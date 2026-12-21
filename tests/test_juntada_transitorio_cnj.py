@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as d:
  def importar(*args):
   estado['janela']=c.Janela(20,42,'spForm');verificar();clock.avancar(1);verificar()
   estado['janela']=None;clock.avancar(1);verificar()
- with patch.object(m.principal,'importar_pdf',side_effect=importar):
-  assert 'juntado e salvo' in x.juntar_pdf({'pdf':str(arquivo),'codigo':'938'})
+ with patch.object(m.principal,'importar_pdf',side_effect=importar),patch.object(m.navegacao,'localizar_pagina',return_value=7),patch.object(m.navegacao,'conferir_pagina'),patch.object(m,'comando_rodape_nativo',return_value=None),patch('juntada_pendente.reconhecer_painel',return_value='imagem do cabeçalho'):
+  assert 'juntado e salvo' in x.juntar_pdf({'pdf':str(arquivo),'codigo':'938','processo':n})
  assert any(call.args==('salvar',) for call in x.clicar.call_args_list)
  print('PASSOU: método real juntar_pdf com monitor ativo tolera spForm breve após importação e alcança Salvar, usando interações externas simuladas.')

@@ -43,7 +43,7 @@ class Tempos(unittest.TestCase):
   x.pg.write.assert_not_called();x.tecla.assert_not_called()
  def test_tres_pausas_juntada_meio_segundo(self):
   x=self.x;x.preencher_codigo_documento=x.clicar=x.localizar=Mock();x.aguardar=Mock()
-  with tempfile.NamedTemporaryFile(suffix='.pdf') as f,patch.object(m.principal,'importar_pdf'):
-   x.juntar_pdf({'codigo':'938','pdf':f.name})
+  with tempfile.NamedTemporaryFile(suffix='.pdf') as f,patch.object(m.principal,'importar_pdf'),patch.object(m.navegacao,'localizar_pagina',return_value=7),patch.object(m.navegacao,'conferir_pagina'),patch.object(m,'comando_rodape_nativo',return_value=None),patch('juntada_pendente.reconhecer_painel',return_value='imagem do cabeçalho'):
+   x.juntar_pdf({'codigo':'938','pdf':f.name,'processo':'1500018-07.2019.8.26.0090'})
   x.clicar.assert_any_call('importar',pausa=.5);x.clicar.assert_any_call('salvar',pausa=.5);x.aguardar.assert_called_once_with(.5)
 if __name__=='__main__':unittest.main()

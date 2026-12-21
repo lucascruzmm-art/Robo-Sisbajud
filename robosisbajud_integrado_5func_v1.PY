@@ -1091,6 +1091,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         import win32gui as w
         if getattr(self,'_acao_gravacao_incerta',None):
             raise RuntimeError('Gravação sem confirmação: conferir no SAJ antes de reconstruir ou reenviar a ação.')
+        import juntada_pendente
+        juntada_pendente.impedir_navegacao(self)
         navegacao.reativar_saj(self)
         if getattr(self,'_liberacao_concluida_aguarda_limpeza',False) and getattr(self,'autos_hwnd',None):
             navegacao.retornar_autos_apos_liberacao(self)
@@ -1354,18 +1356,21 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if not Path(registro['pdf']).is_file():
             raise RuntimeError('PDF não está mais disponível.')
         self.etapa('abrir importação de peça')
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina is None:raise RuntimeError('Digitalização não identificada antes de importar; PDF não enviado.')
+        navegacao.conferir_pagina(self,pagina)
+        self._juntada_pendente=dict(pagina=pagina,processo=registro['processo'],pdf=registro['pdf'],importado=False,salvar_enviado=False)
         self._juntada_iniciada=True
         self.clicar('importar', pausa=.5)
         self.preencher_codigo_documento(codigo)
         self.etapa('importar o PDF correspondente')
         principal.importar_pdf(registro['pdf'], self.verificar, self.aguardar, self.log)
-        self.localizar('aguardando')
-        self.aguardar(.5)
-        self.etapa('salvar a peça importada')
-        self.clicar('salvar', pausa=.5)
-        self._acao_gravacao_incerta=None
-        self._juntada_iniciada=False
-        return 'PDF juntado e salvo; código ' + codigo + ' informado'
+        self._juntada_pendente['importado']=True
+        import juntada_pendente
+        return juntada_pendente.concluir(self,registro,navegacao.localizar_pagina,navegacao.conferir_pagina,comando_rodape_nativo)
+
+    def ler_painel_juntada(self,imagem):
+        return ler_arvore_com_ocr_windows(imagem,self.verificar,tempo=3)
 
     def clicar(self,chave,inferior=False,pausa=principal.INTERVALO,regiao=None):
         if chave!='salvar':return super().clicar(chave,inferior=inferior,pausa=pausa,regiao=regiao)
@@ -1505,6 +1510,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual = 'digitalizacao'
 
     def fechar_digitalizacao(self):
+        import juntada_pendente
+        juntada_pendente.impedir_navegacao(self)
         if (getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
                 and getattr(self,'autos_hwnd',None)):
             navegacao.retornar_autos_apos_liberacao(self)
@@ -3758,6 +3765,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self._limite_recuperacao=None
 
     def limpar_para_proximo(self, recuperar=False):
+        import juntada_pendente
+        juntada_pendente.impedir_navegacao(self)
         import limpeza_saj
         documental_digital=getattr(self,'_origem_documentos',None)=='digitalizacao'
         if documental_digital:
