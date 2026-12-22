@@ -62,7 +62,7 @@ class Sinal(unittest.TestCase):
 
 class Preparacao(unittest.TestCase):
     def setUp(self):
-        tree=ast.parse((BASE/'robosisbajud_integrado_5func_v1.PY').read_text())
+        tree=ast.parse((BASE/'robosisbajud_integrado_5func_v1.PY').read_text(encoding='utf-8'))
         method=next(n for c in tree.body if isinstance(c,ast.ClassDef) for n in c.body if isinstance(n,ast.FunctionDef) and n.name=='preparar_tarefas_interface')
         self.principal=Mock();self.principal.digitos.side_effect=lambda v:re.sub(r'\D','',v)
         self.principal.ler_historico.return_value=set()
@@ -89,7 +89,7 @@ class Preparacao(unittest.TestCase):
         self.assertEqual(self.app.lote_retomavel.concluidas,{'2':{'juntada'}})
 
     def test_pausa_antes_de_repeticao_preserva_escolha_e_depois_dela_limpa(self):
-        tree=ast.parse((BASE/'controle_execucao.py').read_text())
+        tree=ast.parse((BASE/'controle_execucao.py').read_text(encoding='utf-8'))
         metodo=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='continuar_controle')
         ns={};exec(compile(ast.Module(body=[metodo],type_ignores=[]),'<continuar>','exec'),ns)
         for antes in [True,False]:
@@ -105,7 +105,7 @@ class Preparacao(unittest.TestCase):
 
 class MotorSAJ(unittest.TestCase):
     def test_pausa_so_interrompe_antes_do_proximo_processo(self):
-        tree=ast.parse((BASE/'robo_sisbajud_v9.py').read_text())
+        tree=ast.parse((BASE/'robo_sisbajud_v9.py').read_text(encoding='utf-8'))
         metodo=next(n for c in tree.body if isinstance(c,ast.ClassDef) and c.name=='Motor' for n in c.body if isinstance(n,ast.FunctionDef) and n.name=='executar')
         class Parada(Exception):pass
         ns=dict(normalizar_acoes=lambda x:x,descrever_acoes=lambda x:'teste',ParadaSolicitada=Parada,gravar_historico=Mock(),NOMES_ACOES={})
