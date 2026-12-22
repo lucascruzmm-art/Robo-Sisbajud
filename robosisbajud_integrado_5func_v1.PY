@@ -869,6 +869,9 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         if tecla.lower() == 'f5':
             if vezes != 1:
                 raise RuntimeError('A atualização após petições deve enviar um único F5.')
+            if getattr(self.integrador,'_origem_documentos',None)=='digitalizacao' and not getattr(self,'nao_identificadas',0):
+                self._resumo_base_atualizacao=dict(getattr(self.integrador,'resumos_acoes',{}).get('peticoes',{}))
+                self.integrador._atualizacao_peticoes=dict(registro=self.registro,motor=self,pagina=self.integrador.autos_hwnd,consulta_enviada=False,atualizada=False)
             return self.integrador.atualizar_processo_apos_peticoes(self.registro)
         return super().tecla(tecla, vezes)
 
@@ -1100,6 +1103,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
             importador_resiliente.cancelar_sem_envio(self,*sem_envio)
             self._importador_sem_envio=None
         navegacao.reativar_saj(self)
+        atualizacao=getattr(self,'_atualizacao_peticoes',None)
+        if atualizacao and atualizacao['registro'] is getattr(self,'registro_corrente',None):
+            import atualizacao_documental
+            atualizacao_documental.aguardar(self,atualizacao['pagina'],navegacao.conferir_pagina)
+            self.autos_hwnd=atualizacao['pagina'];self._origem_documentos='digitalizacao'
+            self.peticoes_correntes=atualizacao['motor'];self._processo_documental_preservado=True
+            self._digitalizacao_recuperada=True;self._usar_autos_recuperacao=False
+            self.tela_atual='autos';self.primeiro_processo=False
+            self.log('Recuperação mantém a Digitalização e a conferência das petições; retomar somente a atualização pendente.')
+            return
         if getattr(self,'_liberacao_concluida_aguarda_limpeza',False) and getattr(self,'autos_hwnd',None):
             navegacao.retornar_autos_apos_liberacao(self)
         # Cadastro/editor primeiro, pois podem bloquear a página de documentos.
@@ -3221,20 +3234,28 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(.25)
         raise RuntimeError('O grupo excedeu o limite de leitura visual; não foi declarada ausência de sigilo.')
 
+    def reativar_documentos_apos_peticoes(self,pagina):
+        import juntada_pendente
+        return juntada_pendente.reativar_pagina(self,pagina)
+
     def atualizar_digitalizacao(self, registro):
-        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
-        if pagina is None:
-            raise RuntimeError('Digitalização indisponível para atualizar o mesmo processo.')
-        navegacao.conferir_pagina(self,pagina)
-        self.etapa('atualizar Digitalização: Limpar e consultar novamente o mesmo processo')
+        import atualizacao_documental
+        pendente=getattr(self,'_atualizacao_peticoes',None)
+        if pendente and pendente['registro'] is not registro:
+            raise RuntimeError('A atualização pendente pertence a outro registro; nenhuma consulta enviada.')
+        pagina=pendente['pagina'] if pendente else navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina is None:raise RuntimeError('Digitalização indisponível para atualizar o mesmo processo.')
+        atualizacao_documental.aguardar(self,pagina,navegacao.conferir_pagina)
         self.tela_atual='digitalizacao'
-        self.limpar_para_proximo()
-        # carregar_processo confirma novamente o campo vazio antes de digitar.
-        self.carregar_processo(registro)
+        if not pendente or not pendente.get('consulta_enviada'):
+            self.etapa('atualizar Digitalização: Limpar e consultar novamente o mesmo processo')
+            self.limpar_para_proximo()
+            self.carregar_processo(registro)
+            if pendente:pendente['consulta_enviada']=True
+        else:self.log('Mesmo processo já reconsultado após petições; aguardar a árvore sem limpar ou consultar novamente.')
+        atualizacao_documental.aguardar(self,pagina,navegacao.conferir_pagina)
         pagina_atual=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
-        if pagina_atual!=pagina:
-            raise RuntimeError('A página mudou durante a atualização da Digitalização.')
-        navegacao.conferir_pagina(self,pagina)
+        if pagina_atual!=pagina:raise RuntimeError('A página mudou durante a atualização da Digitalização.')
         rotulo=self.localizar_rotulo_processo(tempo=3)
         self._origem_documentos='digitalizacao'
         self.memorizar_autos(pagina,rotulo)
@@ -3242,13 +3263,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         while True:
             self.verificar()
             if self.identificar_arvore_superior() is not None:
-                self.grupo_apos_peticoes=None
-                self.sem_pecas_sigilosas=False
+                self.grupo_apos_peticoes=None;self.sem_pecas_sigilosas=False
+                if pendente:pendente['atualizada']=True
                 self.log('Mesmo processo recarregado na Digitalização após Limpar; continuar decisões e liberação.')
                 return
             restante=limite-time.monotonic()
-            if restante<=0:
-                raise RuntimeError('A árvore não reapareceu após consultar o mesmo processo na Digitalização.')
+            if restante<=0:raise RuntimeError('A árvore não reapareceu após consultar o mesmo processo na Digitalização.')
             self.aguardar(min(.25,restante))
 
     def atualizar_processo_apos_peticoes(self, registro):
@@ -3348,14 +3368,20 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def retirar_sigilo_peticoes(self, registro):
         self.log('Conferir sempre as petições no Cadastro do mesmo processo; decisão será tratada depois do F5 pelo cadeado.')
-        motor = PeticoesIntegradas(self, registro)
+        pendente=getattr(self,'_atualizacao_peticoes',None)
+        retomando=bool(pendente and pendente['registro'] is registro)
+        motor=pendente['motor'] if retomando else PeticoesIntegradas(self, registro)
         self.peticoes_correntes = motor
         anterior = self.monitorar_pendencias
         self.monitorar_pendencias = False
         self.tela_atual = 'cadastro_peticoes'
         try:
-            motor.ativar_saj()
-            motor.executar_no_processo_atual()
+            if retomando:
+                self.log('Petições já conferidas e cadastro fechado; retomar apenas a atualização da Digitalização.')
+                if not pendente.get('atualizada'):self.atualizar_digitalizacao(registro)
+            else:
+                motor.ativar_saj()
+                motor.executar_no_processo_atual()
             self.ativar_autos()
             self.tela_atual = 'autos'
             return motor.resumo()
@@ -3389,6 +3415,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if acao == 'peticoes' and motor is not None and getattr(motor, 'registro', None) is registro and getattr(motor, 'salvas', None) is not None:
             salvas = motor.salvas
             desconhecidas = getattr(motor, 'nao_identificadas', 0)
+            base_atualizacao=getattr(motor,'_resumo_base_atualizacao',None)
+            if base_atualizacao is not None:anterior=base_atualizacao
         resumo = resumo_da_acao(acao, detalhe, salvas, desconhecidas or 0)
         if 'quantidade' in resumo:
             resumo['quantidade'] += anterior.get('quantidade', 0)
@@ -3441,6 +3469,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 incerta=getattr(self,'_acao_gravacao_incerta',None)==acao or (acao=='juntada' and getattr(self,'_juntada_iniciada',False))
                 self.evento('checkpoint_incerto',(iid,acao,incerta and acao not in self.concluidas))
             # A ação pode ter terminado antes de uma falha no histórico.
+            if acao=='peticoes' and acao in self.concluidas:self._atualizacao_peticoes=None
             if iid is not None and acao in self.concluidas:
                 self.evento('checkpoint_acao', (iid, acao, True))
                 self.registrar_resultado_funcao(registro,acao,'Concluído',texto_resumo_acao(acao,self.resumos_acoes.get(acao,{})))
@@ -3782,6 +3811,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.etapa('cancelar importador sem envio de PDF')
             elif (getattr(self,'_juntada_pendente',None) or {}).get('salvar_enviado'):
                 self.etapa('aguardar salvamento da peça importada')
+            elif (getattr(self,'_atualizacao_peticoes',None) or {}).get('registro') is getattr(self,'registro_corrente',None) and getattr(self,'_atualizacao_peticoes',None):
+                self.etapa('aguardar Digitalização disponível para atualizar petições')
             while True:
                 try:
                     self.verificar()
