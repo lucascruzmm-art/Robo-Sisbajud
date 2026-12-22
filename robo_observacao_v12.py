@@ -1462,12 +1462,13 @@ class Motor:
             self.aguardar_grade_limpa()
 
             self.verificar()
-            self.pg.click(*ponto)
+            preparo = getattr(self, 'entrada_preparo', self.pg)
+            preparo.click(*ponto)
             self.aguardar(.25)
 
-            self.pg.hotkey('ctrl', 'a')
-            self.pg.press('backspace')
-            self.pg.press('home')
+            preparo.hotkey('ctrl', 'a')
+            preparo.press('backspace')
+            preparo.press('home')
             self.aguardar(.25)
 
             self.pg.write(

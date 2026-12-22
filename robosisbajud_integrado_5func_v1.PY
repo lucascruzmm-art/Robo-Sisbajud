@@ -57,6 +57,22 @@ class RetirarAtalhoCtrlA(ast.NodeTransformer):
         self.alteracoes += 1
         return ast.copy_location(novo, node)
 
+class EntradaPreparo:
+    """Pausa local apenas antes da digitação, sem mudar o padrão compartilhado."""
+    def __init__(self, protegida):
+        self.protegida = protegida
+
+    def __getattr__(self, nome):
+        if nome not in ('click', 'press', 'keyDown', 'keyUp'):
+            raise AttributeError(nome)
+        comando = getattr(self.protegida, nome)
+        def executar(*args):
+            resultado = comando(*args, _pause=False)
+            time.sleep(.05)
+            return resultado
+        return executar
+
+
 class TecladoProtegido:
 
     def __init__(self, original):
@@ -995,6 +1011,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.pg = TecladoProtegido(self.pg)
         self.observador.pg = TecladoProtegido(self.observador.pg)
         self.pendencias.pg = TecladoProtegido(self.pendencias.pg)
+        self.observador.entrada_preparo = EntradaPreparo(self.observador.pg)
         self._instalar_atalho_fechar_pendencias()
         self.monitorar_pendencias = False
         self.verificando_pendencia = False
@@ -1308,12 +1325,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def selecionar_texto_codigo(self, caixa, hwnd):
         self.conferir_foco_codigo(caixa, hwnd)
-        self.pg.press('home')
-        self.pg.keyDown('shift')
+        EntradaPreparo(self.pg).press('home')
+        EntradaPreparo(self.pg).keyDown('shift')
         try:
-            self.pg.press('end')
+            EntradaPreparo(self.pg).press('end')
         finally:
-            self.pg.keyUp('shift')
+            EntradaPreparo(self.pg).keyUp('shift')
         self.conferir_foco_codigo(caixa, hwnd)
 
     def preencher_codigo_documento(self, codigo):
@@ -1329,16 +1346,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
         anterior = pyperclip.paste()
         try:
             self.etapa('preencher código ' + codigo + ' e confirmar com Enter')
-            self.pg.click(int(caixa.left + caixa.width // 2),
+            EntradaPreparo(self.pg).click(int(caixa.left + caixa.width // 2),
                           int(caixa.top + caixa.height * .78))
             import espera_juntada as ej
             ponto = (int(caixa.left + caixa.width // 2),int(caixa.top + caixa.height * .78))
             ej.pausa(self,'foco Código',.5,lambda: ej.campo(ponto))
             self.conferir_foco_codigo(caixa, hwnd)
-            self.pg.press('f2')
+            EntradaPreparo(self.pg).press('f2')
             ej.pausa(self,'edição Código',.3,lambda: ej.campo(ponto,'edicao'))
             self.selecionar_texto_codigo(caixa, hwnd)
-            self.pg.press('backspace')
+            EntradaPreparo(self.pg).press('backspace')
             self.conferir_foco_codigo(caixa, hwnd)
             pyperclip.copy(codigo)
             self.conferir_foco_codigo(caixa, hwnd)
