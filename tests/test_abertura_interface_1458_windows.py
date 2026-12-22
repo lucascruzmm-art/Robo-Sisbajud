@@ -10,7 +10,7 @@ try:
  with patch('atualizacoes.iniciar'):a=m.AplicativoVisual(r)
  for _ in range(20):r.update();time.sleep(.03)
  assert r.state()=='zoomed',r.state()
- h=w.GetAncestor(r.winfo_id(),2);assert w.IsZoomed(h)
+ h=w.GetAncestor(r.winfo_id(),2);assert w.GetWindowPlacement(h)[1]==3
  def valores(grupo):
   for v in grupo.values():
    if isinstance(v,dict):yield from valores(v)
