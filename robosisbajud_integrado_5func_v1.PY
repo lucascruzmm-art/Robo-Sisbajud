@@ -1331,32 +1331,35 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.etapa('preencher código ' + codigo + ' e confirmar com Enter')
             self.pg.click(int(caixa.left + caixa.width // 2),
                           int(caixa.top + caixa.height * .78))
-            self.aguardar(.5)
+            import espera_juntada as ej
+            ponto = (int(caixa.left + caixa.width // 2),int(caixa.top + caixa.height * .78))
+            ej.pausa(self,'foco Código',.5,lambda: ej.campo(ponto))
             self.conferir_foco_codigo(caixa, hwnd)
             self.pg.press('f2')
-            self.aguardar(.3)
+            ej.pausa(self,'edição Código',.3,lambda: ej.campo(ponto,'edicao'))
             self.selecionar_texto_codigo(caixa, hwnd)
             self.pg.press('backspace')
             self.conferir_foco_codigo(caixa, hwnd)
             pyperclip.copy(codigo)
             self.conferir_foco_codigo(caixa, hwnd)
             self.pg.hotkey('ctrl', 'v')
-            self.aguardar(.5)
+            ej.pausa(self,'código colado',.5,lambda: ej.campo(ponto,'codigo',codigo))
             # Não tentar copiar a célula nem procurar novamente codigo.png:
             # a grade não expõe sua leitura e o filtro muda a aparência.
             self.conferir_foco_codigo(caixa, hwnd)
             self.pg.press('enter')
             self.log('Código ' + codigo + ' colado; Enter enviado. Aguardando o importador do SAJ.')
-            self.aguardar(1)
+            inicio = time.monotonic()
         finally:
             pyperclip.copy(anterior)
         self.aguardar_importador_pdf(pid_saj)
+        self.log(f'[Espera juntada] abertura do importador | {time.monotonic()-inicio:.3f}s')
 
     def aguardar_importador_pdf(self, pid_saj):
         import win32gui
         import win32process
         self.etapa('aguardar o importador de arquivo do SAJ')
-        limite = time.monotonic() + 15
+        limite = time.monotonic() + 16
         while True:
             self.verificar()
             ativo = win32gui.GetForegroundWindow()
@@ -1368,7 +1371,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     raise RuntimeError('Abriu uma janela Abrir em vez do importador de arquivo esperado do SAJ. Nenhum nome de PDF foi enviado. Confira o tipo de documento na tela.')
             if time.monotonic() >= limite:
                 raise RuntimeError('O importador de arquivo não ficou disponível após confirmar o código. Nenhum nome de PDF foi enviado.')
-            self.aguardar(0.25)
+            self.aguardar(0.1)
 
     def juntar_pdf(self, registro):
         codigo = principal.validar_codigo(registro['codigo'])
@@ -1558,7 +1561,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def abrir_digitalizacao(self):
         self.etapa('abrir Digitalização de Peças')
         self.tela_atual = 'abrindo_digitalizacao'
-        self.clicar('digitalizacao', pausa=1)
+        import espera_juntada as ej
+        self.clicar('digitalizacao', pausa=0)
+        ej.pausa(self,'abertura Digitalização',1,
+                 lambda: navegacao.localizar_pagina(self,'Digitalização de Peças Processuais'))
         if 'observacao' in self.acoes_integradas:
             self.localizar_unico('obs_titulo_digital', tempo=15)
         else:

@@ -850,18 +850,18 @@ def importar_pdf(caminho, verificar, aguardar, registrar):
 
     verificar()
     janela.set_focus()
+    from espera_juntada import esperar
     campo.click_input()
-    aguardar(1)
+    esperar('foco Nome',1,lambda: campo.has_focus(),verificar,aguardar,registrar)
 
     verificar()
     campo.set_edit_text(arquivo.name)
-    aguardar(1)
+    esperar('nome do PDF',1,lambda: campo.window_text()==arquivo.name,verificar,aguardar,registrar)
 
     from importador_resiliente import confirmar
     confirmar(janela,campo,arquivo.name,verificar,aguardar,registrar)
-    aguardar(1)
-
-    limite = time.monotonic() + 15
+    inicio_fechamento = time.monotonic()
+    limite = inicio_fechamento + 16
     while time.monotonic() < limite:
         verificar()
 
@@ -871,9 +871,10 @@ def importar_pdf(caminho, verificar, aguardar, registrar):
             aberta = False
 
         if not aberta:
+            registrar(f'[Espera juntada] fechamento do importador | {time.monotonic()-inicio_fechamento:.3f}s')
             return
 
-        aguardar(0.25)
+        aguardar(0.1)
 
     raise RuntimeError(
         'Importação permaneceu aberta. Confira a mensagem no SAJ.'
@@ -1403,6 +1404,7 @@ class Motor:
         )
 
     def clicar_campo_processo(self, pausa=0.5):
+        import espera_juntada as ej
         self.etapa(
             'localizar a palavra Processo e clicar na caixa abaixo'
         )
@@ -1422,7 +1424,11 @@ class Motor:
 
         self.verificar()
         self.pg.click(x, y)
-        self.aguardar(pausa)
+        if ej.integrado(self):
+            self._ponto_juntada = (x,y)
+            ej.pausa(self,'foco Processo',pausa,lambda: ej.campo((x,y)))
+        else:
+            self.aguardar(pausa)
 
     def clicar(
         self,
@@ -2750,18 +2756,28 @@ class Motor:
     def carregar_processo(self, registro):
         self.etapa('preencher número do processo')
         self.clicar_campo_processo()
-        self.tecla('home', pausa=0.5)
+        import espera_juntada as ej
+        ponto = getattr(self,'_ponto_juntada',None) if ej.integrado(self) else None
+        self.tecla('home', pausa=0 if ponto else 0.5)
+        if ponto:
+            ej.pausa(self,'Home',.5,lambda: ej.campo(ponto,'inicio'))
 
         self.verificar()
         self.pg.write(
             digitos(registro['processo']), interval=0.1
         )
-        self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
+        if ponto:
+            ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
+                     lambda: ej.campo(ponto,'processo',digitos(registro['processo'])))
+        else:
+            self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
 
         self.etapa('carregar processo com Tab')
         self.tecla(
-            'tab', pausa=ESPERA_APOS_BUSCAR_PROCESSO
+            'tab', pausa=0 if ponto else ESPERA_APOS_BUSCAR_PROCESSO
         )
+        if ponto:
+            ej.pausa(self,'resposta após Tab',ESPERA_APOS_BUSCAR_PROCESSO,lambda: ej.campo(ponto,'tab'))
 
         self.etapa('verificar pendências')
         if self.localizar(
