@@ -8,6 +8,7 @@ b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b/'tests'))
 from test_minutar_lote import row,V
 from minutar_sisbajud import servico
 l=importlib.machinery.SourceFileLoader('minutar_ui_test',str(b/'robosisbajud_integrado_5func_v1.PY'));sp=importlib.util.spec_from_loader(l.name,l);m=importlib.util.module_from_spec(sp);l.exec_module(m)
+m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e);a=m.AplicativoVisual(r)
 def falha(*args,**kw):raise AssertionError(str(args))
 m.principal.messagebox.showerror=falha

@@ -6,6 +6,7 @@ from unittest.mock import patch,Mock
 from openpyxl import Workbook
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('rel1399_ui',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 sys.path.insert(0,str(b/'relacionamento_bancario/tests'))
 from test_persistencia import executar
 root=tk.Tk();erros=[];root.report_callback_exception=lambda *e:erros.append(e);a=m.AplicativoVisual(root)

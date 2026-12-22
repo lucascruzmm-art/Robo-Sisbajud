@@ -13,6 +13,7 @@ from unittest.mock import patch
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('rel_integrado_test',str(b/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e)
 a=m.AplicativoVisual(r)
 

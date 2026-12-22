@@ -15,6 +15,7 @@ def main():
     from openpyxl import Workbook
     loader=importlib.machinery.SourceFileLoader('ui1368',str(base/'robosisbajud_integrado_5func_v1.PY'))
     spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+    m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
     leitor_real=m.controle_execucao.posicao_mouse
     ponto={'valor':(300,300)};m.controle_execucao.posicao_mouse=lambda:ponto['valor']
     resultados=[]

@@ -4640,7 +4640,8 @@ class AplicativoVersao11(AplicativoIntegrado):
                 raise ValueError('Selecione pelo menos um processo para Executar seleção.')
         if hasattr(self,'ajustar_ids_continuacao'):
             ids=self.ajustar_ids_continuacao(ids,retomar)
-        anteriores = principal.ler_historico() if 'juntada' in acoes else set()
+        reinicio_confirmado=bool(lote and not retomar and getattr(self,'_reinicio_lote_confirmado',False))
+        anteriores = principal.ler_historico() if 'juntada' in acoes and not reinicio_confirmado else set()
         tarefas = []
         for iid in ids:
             registro = self.registros[iid]

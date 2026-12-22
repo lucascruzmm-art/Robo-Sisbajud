@@ -5,6 +5,7 @@ from unittest.mock import patch,Mock
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('retomada_ui',str(b/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 r=tk.Tk();a=m.AplicativoVersao11(r);clock=[100.];chamadas=[]
 try:
  r.state('normal');r.geometry('1366x768+0+0');r.update()

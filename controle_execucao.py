@@ -218,13 +218,25 @@ def criar_aplicativo(base, api):
 
         def iniciar(self,lote,retomar=False):
             if not self._controle_pronto:return super().iniciar(lote,retomar)
+            if self.executando:return
+            reinicio=bool(lote and not retomar)
+            if reinicio:
+                if not api['principal'].messagebox.askyesno('Iniciar lote desde o início',
+                        'Confirma que deseja executar toda a lista desde a primeira linha?\n\n'
+                        'Ações já realizadas poderão ser repetidas. Confira os resultados anteriores antes de confirmar.\n\n'
+                        'Para retomar de onde parou, clique em Não e use Continuar.',parent=self.root,default='no'):
+                    return
+                self._controle_pedido=None
+                self.parar.estado='INATIVO'
             if self.parar.estado in ('PAUSANDO','PAUSADO') and self._controle_pedido is None:
                 self.estado.set('Lote pausado. Use Continuar ou Parar antes de iniciar outro lote.');return
             if self._controle_pedido is not None and self._controle_assinatura!=self.assinatura_controle():
                 self.estado.set('A lista ou a configuração mudou. Use Parar e inicie um novo lote.');return
             if self._controle_pedido is None:self._repetir_explicitos=set()
             self._controle_preparacao=None
-            return super().iniciar(lote,retomar)
+            self._reinicio_lote_confirmado=reinicio
+            try:return super().iniciar(lote,retomar)
+            finally:self._reinicio_lote_confirmado=False
 
         def evento(self,tipo,dados):
             if tipo=='pausa_saj':self._controle_saj_motivo=str(dados)
