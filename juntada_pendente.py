@@ -52,75 +52,59 @@ def concluir(motor,registro,localizar_pagina,conferir_pagina,comando,tempo=15):
             or pendente['pdf']!=registro['pdf']):
         raise RuntimeError('Não há importação identificada para concluir; nenhum salvamento enviado.')
     pagina=pendente['pagina'];limite=time.monotonic()+tempo
-    pendente.setdefault('estado','enviado' if pendente.get('salvar_enviado') else 'nao_enviado')
-    def conferir():
+    def finalizar(motivo):
+        motor.log('Juntada: '+motivo+'. Seguir para as funções selecionadas, sem reimportar.')
+        motor._juntada_pendente=None;motor._acao_gravacao_incerta=None;motor._juntada_iniciada=False
+        return 'PDF juntado e salvo; '+motivo+'; código '+str(registro['codigo'])+' informado'
+    def assumir():
+        pendente['estado']='assumido_apos_envio'
+        return finalizar('salvamento assumido após envio de Salvar, conforme critério autorizado')
+    # A recuperação pode chegar aqui após o comando retornar e a pausa posterior falhar.
+    if pendente.get('envio_concluido'):
+        motor.verificar()
+        return assumir()
+    def contexto():
         atual=localizar_pagina(motor,'Digitalização de Peças Processuais')
         if atual is not None and atual!=pagina:
             raise RuntimeError('A Digitalização mudou após a importação; não salvar em outra página.')
-        conferir_pagina(motor,pagina)
-    def contexto():
-        try:conferir()
+        try:conferir_pagina(motor,pagina)
         except RuntimeError as exc:
-            mensagem=str(exc)
-            if not mensagem.startswith(('A página do SAJ está bloqueada','Outra janela está ativa ou o formulário está bloqueado','A página do SAJ não ficou ativa')):raise
-            if not pendente.get('avisou_contexto'):
-                motor.log('Juntada: contexto temporariamente indisponível; aguardar e reativar a mesma página, sem reimportar.')
-                pendente['avisou_contexto']=True
+            if not str(exc).startswith(('A página do SAJ está bloqueada','Outra janela está ativa ou o formulário está bloqueado','A página do SAJ não ficou ativa')):raise
             reativar=getattr(motor,'reativar_juntada_pendente',None)
             if callable(reativar):reativar(pagina)
             return False
         return True
-    def confirmado(motivo):
-        pendente['estado']='confirmado'
-        motor.log('Juntada: salvamento confirmado — '+motivo+'. Seguir para as funções selecionadas.')
-        motor._juntada_pendente=None;motor._acao_gravacao_incerta=None;motor._juntada_iniciada=False
-        return 'PDF juntado e salvo; código '+str(registro['codigo'])+' informado'
     painel=bool(pendente.get('painel_confirmado'))
-    retorno_sem_erro=False;ultimo='contexto';avisou_envio=False
     while True:
         motor.verificar()
         if contexto():
             botao=comando(pagina,'Salvar')
-            if botao is not None and not botao[2]:return confirmado('botão Salvar inativo na página identificada')
+            if botao is not None and not botao[2]:
+                return finalizar('botão Salvar já inativo na página identificada')
             if not painel:
                 via=reconhecer_painel(motor,pagina)
                 if via:
                     painel=True;pendente['painel_confirmado']=True
-                    motor.log('Importação identificada nesta execução; continuar pelo '+via+', sem importar o PDF novamente.')
-                else:ultimo='painel'
-            if painel:
-                if not pendente.get('salvar_enviado'):
-                    motor.etapa('salvar a peça importada')
-                    if contexto():
-                        motor.aguardar(.5)
-                        try:
-                            motor.clicar('salvar',pausa=.5)
-                        except RuntimeError as exc:
-                            if any(c.__name__ in ('ParadaSolicitada','FailSafeException','FalhaEtapa') for c in type(exc).__mro__):raise
-                            transitora=str(exc).startswith(('A página do SAJ está bloqueada','Outra janela está ativa ou o formulário está bloqueado','A página do SAJ não ficou ativa')) or type(exc).__name__=='EnvioIncerto'
-                            if pendente.get('salvar_enviado') and transitora:
-                                motor.log('Juntada: Salvar já enviado; recuperar apenas a confirmação. '+str(exc))
-                            elif str(exc).startswith(('A página do SAJ está bloqueada','Outra janela está ativa ou o formulário está bloqueado','A página do SAJ não ficou ativa')):
-                                motor.log('Juntada: Salvar ainda não enviado; aguardar contexto antes de tentar o comando.')
-                            else:raise
-                        else:
-                            # O callback de envio real registra antes do clique/atalho.
-                            pendente['salvar_enviado']=True;pendente['estado']='enviado';retorno_sem_erro=True
-                if pendente.get('salvar_enviado'):
-                    motor.etapa('aguardar salvamento da peça importada')
-                    if not avisou_envio:
-                        motor.log('Juntada: comando Salvar enviado; aguardar confirmação sem reenviar nem importar o PDF novamente.')
-                        avisou_envio=True
-                    if contexto():
-                        botao=comando(pagina,'Salvar')
-                        if botao is not None and not botao[2]:return confirmado('botão Salvar inativo na página identificada')
-                        if botao is None and retorno_sem_erro:
-                            return confirmado('comando retornou sem erro, conforme critério anterior; estado nativo não disponível')
-                        ultimo='salvar'
+                    motor.log('Importação identificada nesta execução pelo '+via+'; preparar Salvar uma vez.')
+            if painel and not pendente.get('salvar_enviado'):
+                motor.etapa('salvar a peça importada')
+                if contexto():
+                    motor.aguardar(.5)
+                    try:motor.clicar('salvar',pausa=.5)
+                    except RuntimeError as exc:
+                        if any(c.__name__ in ('ParadaSolicitada','FailSafeException','FalhaEtapa') for c in type(exc).__mro__):raise
+                        transitora=str(exc).startswith(('A página do SAJ está bloqueada','Outra janela está ativa ou o formulário está bloqueado','A página do SAJ não ficou ativa'))
+                        if pendente.get('envio_concluido') and transitora:return assumir()
+                        if pendente.get('salvar_enviado') or not transitora:raise
+                    else:
+                        # O callback real registra o retorno da chamada de entrada;
+                        # um clicar que retorna sem erro também satisfaz esse critério.
+                        pendente['envio_concluido']=True
+                        return assumir()
         if time.monotonic()>=limite:
-            if ultimo=='painel':raise RuntimeError('Peça importada pendente: painel aguardando liberação não identificado; não limpar nem reimportar.')
-            if ultimo=='salvar':raise RuntimeError('Salvar continua ativo ou não foi confirmado após a importação; não limpar nem reimportar.')
-            raise RuntimeError('Contexto da Digitalização não ficou disponível para confirmar o salvamento; não limpar nem reimportar.')
+            if pendente.get('salvar_enviado'):raise RuntimeError('Resultado do envio de Salvar incerto; não reimportar nem reenviar sem conferência.')
+            if not painel:raise RuntimeError('Peça importada pendente: painel aguardando liberação não identificado; não limpar nem reimportar.')
+            raise RuntimeError('Contexto da Digitalização não ficou disponível antes de enviar Salvar; não limpar nem reimportar.')
         motor.aguardar(.1)
 
 def impedir_navegacao(motor):

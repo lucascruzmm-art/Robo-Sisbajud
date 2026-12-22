@@ -17,11 +17,12 @@ class Pendente(unittest.TestCase):
   self.assertIn('juntado e salvo',self.concluir());self.x.clicar.assert_called_once_with('salvar',pausa=.5);self.assertIsNone(self.x._juntada_pendente);self.assertFalse(self.x._juntada_iniciada)
  def test_botao_demora_a_desativar(self):
   self.comando.side_effect=lambda *a:(9,None,self.clock<.8)
-  self.concluir();self.assertGreaterEqual(self.clock,.8);self.x.clicar.assert_called_once()
- def test_salvar_permanece_ativo_bloqueia_navegacao(self):
+  self.concluir();self.assertLess(self.clock,1);self.x.clicar.assert_called_once()
+ def test_estado_ativo_posterior_nao_bloqueia_envio_sem_erro(self):
   self.comando.side_effect=None;self.comando.return_value=(9,None,True)
-  with self.assertRaisesRegex(RuntimeError,'Salvar continua ativo'):self.concluir()
-  with self.assertRaisesRegex(RuntimeError,'pausa'):j.impedir_navegacao(self.x)
+  self.assertIn('salvamento assumido',self.concluir())
+  j.impedir_navegacao(self.x)
+  self.x.pausar_indisponibilidade.assert_not_called()
   self.x.clicar.assert_called_once()
  def test_sem_painel_nao_salva_nem_limpa(self):
   with self.assertRaisesRegex(RuntimeError,'painel aguardando'):self.concluir(None)

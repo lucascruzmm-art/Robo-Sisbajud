@@ -50,7 +50,7 @@ def interrupcao(motor,exc):
     nomes={type(exc).__name__};base=getattr(motor.pg,'FailSafeException',None)
     return bool(base is not None and isinstance(base,type) and isinstance(exc,base)) or bool(nomes&{'ParadaSolicitada','FailSafeException','FalhaEtapa'})
 
-def enviar(motor,nome,janela,*,pid=None,ancora=None,antes=None):
+def enviar(motor,nome,janela,*,pid=None,ancora=None,antes=None,depois=None):
     chave={'salvar':'s','fechar':'f','limpar':'l'}[nome.lower()]
     conferir(motor,janela,pid,ancora)
     # Botão nativo desabilitado não deve ser contornado por teclado.
@@ -63,9 +63,10 @@ def enviar(motor,nome,janela,*,pid=None,ancora=None,antes=None):
     if antes:antes('atalho')
     motor.log(nome+': botão não localizado ou clique não realizado; enviar Alt+'+chave.upper()+' no formulário conferido.')
     motor.pg.hotkey('alt',chave)
+    if depois:depois('atalho')
     return 'atalho'
 
-def acionar(motor,nome,janela,localizar,*,pid=None,ancora=None,validar_clique=None,pausa=.5,antes=None):
+def acionar(motor,nome,janela,localizar,*,pid=None,ancora=None,validar_clique=None,pausa=.5,antes=None,depois=None):
     conferir(motor,janela,pid,ancora)
     try:
         caixa=localizar()
@@ -74,7 +75,7 @@ def acionar(motor,nome,janela,localizar,*,pid=None,ancora=None,validar_clique=No
         ponto=(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
     except Exception as exc:
         if interrupcao(motor,exc) or isinstance(exc,BotaoDesabilitado):raise
-        via=enviar(motor,nome,janela,pid=pid,ancora=ancora,antes=antes)
+        via=enviar(motor,nome,janela,pid=pid,ancora=ancora,antes=antes,depois=depois)
     else:
         conferir(motor,janela,pid,ancora)
         if antes:antes('clique')
@@ -83,11 +84,15 @@ def acionar(motor,nome,janela,localizar,*,pid=None,ancora=None,validar_clique=No
         except Exception as exc:
             if interrupcao(motor,exc):raise
             if isinstance(exc,CliqueNaoEnviado):
-                via=enviar(motor,nome,janela,pid=pid,ancora=ancora,antes=antes)
+                via=enviar(motor,nome,janela,pid=pid,ancora=ancora,antes=antes,depois=depois)
             else:
                 raise EnvioIncerto(nome+': clique iniciado sem confirmação; não reenviar o comando automaticamente.') from exc
         else:
-            via=enviar(motor,nome,janela,pid=pid,ancora=ancora,antes=antes) if retorno is False else 'clique'
+            if retorno is False:
+                via=enviar(motor,nome,janela,pid=pid,ancora=ancora,antes=antes,depois=depois)
+            else:
+                if depois:depois('clique')
+                via='clique'
     # Falha na espera posterior nunca provoca um segundo Salvar/Fechar.
     motor.aguardar(pausa)
     return via

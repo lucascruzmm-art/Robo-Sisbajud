@@ -9,7 +9,7 @@ class Contexto(Pendente):
   def conferir(*a):
    if self.enviado and self.clock<.9:raise RuntimeError('A página do SAJ está bloqueada ou outra janela está ativa; atalho não enviado.')
   self.conferir.side_effect=conferir
-  self.assertIn('juntado e salvo',self.concluir());self.x.clicar.assert_called_once();self.assertGreaterEqual(self.clock,.9)
+  self.assertIn('juntado e salvo',self.concluir());self.x.clicar.assert_called_once();self.assertLess(self.clock,.9)
  def test_bloqueio_antes_envio_permite_tentar_salvar(self):
   vezes=[0]
   def clicar(*a,**k):
@@ -20,7 +20,7 @@ class Contexto(Pendente):
   self.assertIn('juntado e salvo',self.concluir());self.assertEqual(vezes[0],2)
  def test_falha_posterior_nao_reenvia_salvar(self):
   def clicar(*a,**k):
-   self.enviado=True;self.x._juntada_pendente['salvar_enviado']=True
+   self.enviado=True;self.x._juntada_pendente['salvar_enviado']=True;self.x._juntada_pendente['envio_concluido']=True
    raise RuntimeError('A página do SAJ está bloqueada ou outra janela está ativa; atalho não enviado.')
   self.x.clicar.side_effect=clicar
   self.assertIn('juntado e salvo',self.concluir());self.x.clicar.assert_called_once()

@@ -1421,9 +1421,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.fase='aguardar salvamento da peça importada'
                 self.evento('fase',self.fase)
                 self.log('Juntada: iniciando envio de Salvar por '+via+' na página identificada.')
+        def depois_envio(via):
+            pendente=getattr(self,'_juntada_pendente',None)
+            if pendente and pendente.get('importado'):
+                pendente['envio_concluido']=True
+                self.log('Juntada: comando Salvar por '+via+' retornou sem erro de envio; seguir pelo critério autorizado, sem esperar estado do botão.')
         via=atalhos.acionar(self,'Salvar',pagina,buscar,validar_clique=self.saj_disponivel,pausa=pausa,
-            antes=antes_envio)
-        if via=='atalho':
+            antes=antes_envio,depois=depois_envio)
+        if via=='atalho' and not (getattr(self,'_juntada_pendente',None) or {}).get('envio_concluido'):
             limite=time.monotonic()+5
             while True:
                 self.verificar()

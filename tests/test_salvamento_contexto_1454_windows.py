@@ -31,6 +31,6 @@ try:
  assert 'juntado e salvo' in detalhe and m._juntada_pendente is None
  m.clicar.assert_called_once_with('salvar',pausa=.5);m.localizar.assert_not_called()
  assert w.IsWindow(page) and not w.IsWindowEnabled(salvar)
- assert confirmado,'A verificação deve aguardar o bloqueio transitório posterior ao comando.'
+ assert not confirmado,'Não conferir contexto/estado após Salvar retornar sem erro no modo autorizado.'
  print('PASSOU: texto nativo reconhecido; Salvar enviado uma vez; estado inativo lido; página preservada.')
 finally:root.destroy()
