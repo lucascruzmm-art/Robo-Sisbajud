@@ -9,13 +9,13 @@ l=importlib.machinery.SourceFileLoader('gui_doc146',str(b/'robosisbajud_integrad
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e)
 with patch('atualizacoes.iniciar'):a=m.AplicativoVisual(r)
 try:
- r.geometry('1250x800');r.update();a.sisbajud_vars['minutar'].set(True);a.atualizar_opcoes();r.update()
+ r.state('normal');r.geometry('1250x800');r.update();a.sisbajud_vars['minutar'].set(True);a.atualizar_opcoes();r.update()
  with tempfile.TemporaryDirectory() as t:
   p=Path(t)/'planilha.xlsx';w=Workbook();s=w.active;s.append(HEADERS);s.append(['Juiz','1500001-00.2026.8.26.0090','Município','Executado',1737481000347,'10,00']);w.save(p);w.close()
   a.planilha.set(str(p));a.conferir();r.update();assert a.min_dados[0]['values'][4]=='01737481000347';assert not a.min_dados[0]['erro'];assert a.min_tabela.set('2','documento')=='01737481000347'
   a.min_editar('2','documento','123456000149');r.update();assert a.min_tabela.set('2','documento')=='00123456000149';assert not a.min_dados[0]['erro']
  for dim in ('1250x800','1000x680','900x540'):
-  r.geometry(dim);r.update();a._exibicao.aplicar();r.update()
+  r.state('normal');r.geometry(dim);r.update();a._exibicao.aplicar();r.update()
   barra=a.min_scroll_horizontal;limite=a.min_frame.master.winfo_rooty()+a.min_frame.master.winfo_height()
   assert barra.winfo_ismapped() and barra.winfo_rooty()+barra.winfo_height()<=limite,(dim,barra.winfo_rooty(),limite)
   a.min_tabela.xview_moveto(1);r.update();assert a.min_tabela.xview()[1]>=.99

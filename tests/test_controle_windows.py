@@ -36,7 +36,7 @@ def main():
         w.save(arq);w.close();root=tk.Tk();erros=[];root.report_callback_exception=lambda *e:erros.append(str(e));a=m.AplicativoVisual(root)
         patches=[]
         try:
-            root.geometry('1280x720');root.update()
+            root.state('normal');root.geometry('1280x720');root.update()
             if modo!='saj':
                 a.sisbajud_vars['desdobrar' if modo=='desdobramento' else modo].set(True);a.atualizar_opcoes()
                 if modo=='desdobramento':
@@ -137,7 +137,7 @@ def main():
                 # Uma janela de outro processo é aberta sobre a mesma região.
                 dlg=a._controle_dialogo;dlg.update_idletasks()
                 geo=f'{dlg.winfo_width()}x{dlg.winfo_height()}+{dlg.winfo_rootx()}+{dlg.winfo_rooty()}'
-                codigo="import os,sys;sys.path.insert(0,os.environ['ROBO_TEST_RUNTIME']);from iniciar_portatil import configurar_runtime;configurar_runtime();import tkinter as tk;r=tk.Tk();r.title('Janela externa de teste');r.geometry("+repr(geo)+");r.after(50,r.lift);r.mainloop()"
+                codigo="import os,sys;sys.path.insert(0,os.environ['ROBO_TEST_RUNTIME']);from iniciar_portatil import configurar_runtime;configurar_runtime();import tkinter as tk;r=tk.Tk();r.title('Janela externa de teste');r.state('normal');r.geometry("+repr(geo)+");r.after(50,r.lift);r.mainloop()"
                 externo=subprocess.Popen([sys.executable,'-c',codigo],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 try:
                     user=ctypes.windll.user32;user.FindWindowW.restype=wintypes.HWND

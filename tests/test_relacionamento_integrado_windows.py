@@ -24,11 +24,11 @@ def esperar():
     r.update();assert not a.executando and not a.rel_operando
 
 try:
-    r.geometry('1366x768');r.update()
+    r.state('normal');r.geometry('1366x768');r.update()
     saj_metricas=a.metricas
     a.planilha.set('C:/entrada_saj.xlsx');a.pasta.set('C:/pdfs_saj')
     a.conferencia=('saj aprovado',)
-    a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+    a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
     assert a._rel_modo and not any(v.get() for v in a.acoes_vars.values())
     assert a.rel_frame.winfo_ismapped() and not a.tabela.winfo_ismapped()
     assert str(a.entrada_pasta.cget('state'))=='normal'
@@ -85,7 +85,7 @@ try:
         assert not a._rel_modo and a.tabela.winfo_ismapped()
         assert a.planilha.get()=='C:/entrada_saj.xlsx' and a.pasta.get()=='C:/pdfs_saj'
         assert a.conferencia==('saj aprovado',) and a.metricas is saj_metricas
-        a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+        a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
         assert len(a.rel_dados)==3 and a.metricas is rel_metricas
         a.rel_tabela.selection_set(a.rel_tabela.get_children()[:2]);a.excluir_selecionados()
         assert len(a.rel_dados)==1

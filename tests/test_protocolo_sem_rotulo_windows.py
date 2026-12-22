@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 import win32gui as w,win32api,win32con as k,pyautogui as pg
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('protocolo_sem_rotulo_windows',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
-ctypes.windll.comctl32.InitCommonControls();win32api.SetCursorPos((950,700));root=tk.Tk();root.title('Sistema de Automação da Justiça — SIMULAÇÃO');root.geometry('1050x760+0+0');root.update()
+ctypes.windll.comctl32.InitCommonControls();win32api.SetCursorPos((950,700));root=tk.Tk();root.title('Sistema de Automação da Justiça — SIMULAÇÃO');root.state('normal');root.geometry('1050x760+0+0');root.update()
 def esperar(t):
  limite=time.monotonic()+t
  while time.monotonic()<limite:root.update();time.sleep(.005)

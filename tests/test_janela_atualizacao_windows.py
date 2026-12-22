@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from janela_atualizacao import JanelaDownload
-r=tk.Tk();r.geometry('1000x700');r.update();cancelado=threading.Event();instalados=[]
+r=tk.Tk();r.state('normal');r.geometry('1000x700');r.update();cancelado=threading.Event();instalados=[]
 j=JanelaDownload(NS(root=r),{'versao':'v1.4.5'},cancelado.set,lambda p:instalados.append(p))
 try:
  r.update();assert j.window.winfo_ismapped();assert str(j.window.transient())==str(r)

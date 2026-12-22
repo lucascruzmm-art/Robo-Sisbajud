@@ -17,7 +17,7 @@ def ate(f):
  while not f() and time.monotonic()<fim:r.update();time.sleep(.01)
  assert f(),'Prazo da interface'
 try:
- r.geometry('1366x850');r.update();dados_saj=a.registros
+ r.state('normal');r.geometry('1366x850');r.update();dados_saj=a.registros
  a.sisbajud_vars['minutar'].set(True);a.atualizar_opcoes();r.update();assert a.modo_execucao()=='minutar' and a.min_tabela.winfo_ismapped()
  with tempfile.TemporaryDirectory() as tmp:
   p=Path(tmp)/'entrada.xlsx';w=Workbook();w.active.append(servico.HEADERS);w.active.append(row()['values']);w.active.append(row(1)['values']);w.save(p);w.close()
@@ -43,10 +43,10 @@ try:
    a.btn_retomar.invoke();ate(lambda:not a.executando);r.update();assert all(x['resultado']=='NOME DIVERGENTE' for x in a.min_dados)
    assert len(consultas)==3 and not a.min_senha.get();a.fechar_aviso_controle()
   for dim in ('1366x850','1100x720','1000x680'):
-   r.geometry(dim);r.update();a._exibicao.aplicar();r.update();assert a.min_tabela.winfo_ismapped() and a.min_tabela.winfo_height()>60
+   r.state('normal');r.geometry(dim);r.update();a._exibicao.aplicar();r.update();assert a.min_tabela.winfo_ismapped() and a.min_tabela.winfo_height()>60
   assert 'credencial-ficticia' not in '\n'.join(x.read_text(errors='ignore') for x in Path(tmp).rglob('*.json'))
  a.sisbajud_vars['minutar'].set(False);a.atualizar_opcoes();r.update();assert a.registros is dados_saj and a.modo_execucao()=='saj'
- a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update();assert a.modo_execucao()=='relacionamento'
+ a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update();assert a.modo_execucao()=='relacionamento'
  a.sisbajud_vars['minutar'].set(True);a.atualizar_opcoes();r.update();assert a.modo_execucao()=='minutar'
  a.sisbajud_vars['desdobrar'].set(True);a.atualizar_opcoes();r.update();assert a.modo_execucao()=='desdobramento'
  assert not erros,erros

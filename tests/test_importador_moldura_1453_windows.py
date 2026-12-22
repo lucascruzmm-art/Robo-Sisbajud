@@ -6,7 +6,7 @@ import win32gui as w,win32con as c,win32api
 from pywinauto import Desktop
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import importador_resiliente as i
-root=tk.Tk();root.title('Sistema de Automação da Justiça — ENSAIO');root.geometry('900x650+100+80');root.update();root.focus_force();root.update()
+root=tk.Tk();root.title('Sistema de Automação da Justiça — ENSAIO');root.state('normal');root.geometry('900x650+100+80');root.update();root.focus_force();root.update()
 client=root.winfo_id();raiz=w.GetAncestor(client,2);pressionados=[]
 def wnd(h,msg,wp,lp):
  if msg==c.WM_COMMAND and (wp&0xffff)==1:pressionados.append('abrir')

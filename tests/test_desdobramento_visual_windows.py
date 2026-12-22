@@ -7,19 +7,19 @@ loader=importlib.machinery.SourceFileLoader('visual_desdobramento36',str(b/'robo
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e);a=m.AplicativoVisual(r)
 try:
- r.geometry('1366x850');r.update();a.sisbajud_vars['desdobrar'].set(True);a.atualizar_opcoes();r.update()
+ r.state('normal');r.geometry('1366x850');r.update();a.sisbajud_vars['desdobrar'].set(True);a.atualizar_opcoes();r.update()
  a.des_data_inicial.set('01/09/2026');a.des_data_final.set('10/12/2026')
  a.des_dados=[dict(linha=i+1,processo=f'15000{i:02}-00.2026.8.26.0090',observacao=('NEGATIVO/PARCIAL' if i%2 else 'IRRISÓRIO'),resultado='Concluído: 2/2 ordens',estado='CONCLUIDO',pdfs=[f'C:/resultados/{i}.pdf',f'C:/resultados/{i} (1).pdf']) for i in range(1,41)]
  a.des_renderizar();r.update();a.des_atualizar_visual()
  assert [w.cget('text') for w in a.des_cards]==['40 processos','40 concluídos','0 com pendência','80 PDFs salvos']
  assert all(w.cget('image') for w in (a.des_abrir,a.des_verificar,a.des_excluir,a.des_modelo_botao,a.des_resultados_botao))
  for largura,altura in ((1366,850),(1280,800),(1000,680)):
-  r.geometry(f'{largura}x{altura}');r.update();a.des_atualizar_visual()
+  r.state('normal');r.geometry(f'{largura}x{altura}');r.update();a.des_atualizar_visual()
   assert a.des_summary.winfo_rootx()+a.des_summary.winfo_width()<=r.winfo_rootx()+r.winfo_width()
   assert a.des_entrada_final.winfo_rootx()+a.des_entrada_final.winfo_width()<=r.winfo_rootx()+r.winfo_width()
   assert a.des_tabela.winfo_height()>90
   assert a.des_entrada_inicial.winfo_ismapped() and a.des_entrada_final.winfo_ismapped()
- r.geometry('1366x850');r.update();tree=a.des_tabela;ids=tree.get_children();first=ids[0];a.des_atualizar_visual()
+ r.state('normal');r.geometry('1366x850');r.update();tree=a.des_tabela;ids=tree.get_children();first=ids[0];a.des_atualizar_visual()
  assert first in a.des_badges
  a.des_selecionar_badge(SimpleNamespace(state=0),first);assert tree.selection()==(first,)
  a.des_selecionar_badge(SimpleNamespace(state=4),ids[1]);assert len(tree.selection())==2

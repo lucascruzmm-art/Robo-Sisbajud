@@ -6,7 +6,7 @@ from unittest.mock import Mock,patch
 import win32gui as w,win32api,win32con as k,pyautogui as pg
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('integrado_cortado_windows',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
 import peticoes_sigilosas.cadastro_adaptativo as c
-win32api.SetCursorPos((800,400));root=tk.Tk();root.title('Sistema de Automação da Justiça — SIMULAÇÃO');root.geometry('1000x700+0+0');root.update()
+win32api.SetCursorPos((800,400));root=tk.Tk();root.title('Sistema de Automação da Justiça — SIMULAÇÃO');root.state('normal');root.geometry('1000x700+0+0');root.update()
 def esperar(t):
  limite=time.monotonic()+t
  while time.monotonic()<limite:root.update();time.sleep(.01)

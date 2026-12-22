@@ -10,7 +10,7 @@ from test_cadastro_cortado_1425 import m,c
 
 root=tk.Tk()
 root.title('Cadastro de Petições Intermediárias e Incidentes Processuais')
-root.geometry('850x620+20+20')
+root.state('normal');root.geometry('850x620+20+20')
 root.configure(bg='#eeeeee')
 rodape=tk.Frame(root,bg='#2d2d2d',height=26)
 rodape.pack(side='bottom',fill='x')

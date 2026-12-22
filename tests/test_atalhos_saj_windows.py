@@ -7,7 +7,7 @@ import win32gui as w,win32api,pyautogui as pg
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b))
 loader=importlib.machinery.SourceFileLoader('integrado_atalhos_windows',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
 win32api.SetCursorPos((800,600))
-root=tk.Tk();root.title('Sistema de Automação da Justiça — TESTE');root.geometry('900x650+20+20');root.update()
+root=tk.Tk();root.title('Sistema de Automação da Justiça — TESTE');root.state('normal');root.geometry('900x650+20+20');root.update()
 pid=os.getpid();contador={'salvar':0,'fechar':0};aux=None
 
 def esperar(segundos):

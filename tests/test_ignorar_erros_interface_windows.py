@@ -8,7 +8,7 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 r=tk.Tk();a=m.AplicativoVersao11(r);clock=[100.];chamadas=[]
 try:
- r.state('normal');r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.state('normal');r.geometry('1366x768+0+0');r.update()
  assert a.ignorar_erros_var.get()
  assert a.caixa_ignorar_erros.cget('text')=='Ocorrências: anotar e continuar'
  assert str(a.btn_retomar_erros.cget('state'))=='disabled'
@@ -50,11 +50,11 @@ try:
   assert a.lote_retomavel.pendentes(a.registros)==['4']
  r.deiconify()
  for largura in (1366,1024,850):
-  r.geometry(f'{largura}x768+0+0');r.update()
+  r.state('normal');r.geometry(f'{largura}x768+0+0');r.update()
   assert a.btn_retomar.winfo_rootx()+a.btn_retomar.winfo_width()<=a.btn_retomar_erros.winfo_rootx()
   assert a.btn_retomar_erros.winfo_rootx()+a.btn_retomar_erros.winfo_width()<=a.btn_parar.winfo_rootx()
   assert a.btn_parar.winfo_rootx()+a.btn_parar.winfo_width()<=a.btn_exportar.winfo_rootx()
- r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.geometry('1366x768+0+0');r.update()
  from PIL import ImageGrab
  ImageGrab.grab().save(str(b.parent/'interface_1_3_25.png'))
  print('PASSOU: Continuidade automática ativa, controles bloqueados durante execução; Retomar erros apenas da linha falha, sem sucessos/anotações/não iniciados; checkpoints, relógio e layout 1366/1024/850.',flush=True)

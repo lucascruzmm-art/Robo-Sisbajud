@@ -10,7 +10,7 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *args:erros.append(args)
 a=m.AplicativoVisual(r)
 try:
- r.state('normal');r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.state('normal');r.geometry('1366x768+0+0');r.update()
  assert m.principal.Aplicativo is m.AplicativoVisual
  assert m.AplicativoVisualSAJ.iniciar is m.AplicativoVersao11.iniciar
  assert issubclass(m.AplicativoVisual,m.AplicativoVisualSAJ)
@@ -74,13 +74,13 @@ try:
  # Porcentagem usa a mesma Progressbar do motor; rodapé não cobre a tabela.
  a.progresso['value']=67;a.atualizar_visual_periodicamente();r.update();assert a.percentual_visual.get()=='67%'
  for largura,altura in ((1366,768),(1280,720),(1000,680)):
-  r.geometry(f'{largura}x{altura}+0+0');r.update();a.atualizar_visual_periodicamente();r.update()
+  r.state('normal');r.geometry(f'{largura}x{altura}+0+0');r.update();a.atualizar_visual_periodicamente();r.update()
   assert a.rail_visual.winfo_rootx()+a.rail_visual.winfo_width()<=a.abas.winfo_rootx()
   assert a.progresso.winfo_ismapped() and a.progresso.winfo_width()>30
   assert a.rotulo_resumo.winfo_rootx()+a.rotulo_resumo.winfo_width()<=a.progresso.winfo_rootx()
   assert a.progresso.winfo_rootx()+a.progresso.winfo_width()<=a.rotulo_tempos.winfo_rootx()
   assert a.btn_parar.winfo_rootx()+a.btn_parar.winfo_width()<=a.btn_exportar.winfo_rootx()
- r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.geometry('1366x768+0+0');r.update()
  a.tabela.selection_set(('1','3'));a.excluir_selecionados();a.atualizar_visual_periodicamente();r.update()
  assert set(a.registros)=={'2','4'} and len(a.badges_status)==2
  assert a.cartoes_resumo[0].cget('text')=='2 processos'

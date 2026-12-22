@@ -15,7 +15,7 @@ def esperar():
  while (a.executando or a.des_operando) and time.monotonic()<prazo:r.update();time.sleep(.02)
  r.update();assert not a.executando and not a.des_operando
 try:
- r.geometry('1366x850');r.update();saj_metricas=a.metricas
+ r.state('normal');r.geometry('1366x850');r.update();saj_metricas=a.metricas
  a.planilha.set('C:/entrada_saj.xlsx');a.pasta.set('C:/pdfs_saj');a.conferencia=('saj aprovado',)
  a.sisbajud_vars['desdobrar'].set(True);a.atualizar_opcoes();r.update()
  assert a._des_modo and not a._rel_modo and not any(v.get() for v in a.acoes_vars.values())
@@ -84,7 +84,7 @@ try:
    assert len(chamadas)==3
    a.iniciar(True);esperar();assert chamadas[3]['periodo']==('01/10/2026','10/12/2026')
   des_metricas=a.metricas;des_dados=copy.deepcopy(a.des_dados)
-  a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+  a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
   assert a._rel_modo and not a._des_modo and a.rel_frame.winfo_ismapped() and not a.des_frame.winfo_ismapped()
   a.planilha.set('C:/entrada_rel.xlsx');a.pasta.set('C:/certidoes')
   a.rel_dados=[dict(linha=2,processo='1500001-00.2026.8.26.0090',documento='12345678901',resultado='COM RELACIONAMENTO',quantidade='1',detalhe='')];a.rel_renderizar()
@@ -94,7 +94,7 @@ try:
   a.sisbajud_vars['desdobrar'].set(False);a.atualizar_opcoes();r.update()
   assert a.tabela.winfo_ismapped() and not a.rel_frame.winfo_ismapped() and not a.des_frame.winfo_ismapped()
   assert a.planilha.get()=='C:/entrada_saj.xlsx' and a.conferencia==('saj aprovado',) and a.metricas is saj_metricas
-  a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+  a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
   assert len(a.rel_dados)==1 and a.planilha.get()=='C:/entrada_rel.xlsx'
  assert not erros,erros
  print('PASSOU: desdobramento integrado, datas, perfil compartilhado, thread, retomadas isoladas, timer, relatório, troca direta entre três modos e entrada preservada.')

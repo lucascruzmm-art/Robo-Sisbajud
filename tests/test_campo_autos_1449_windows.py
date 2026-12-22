@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import win32gui as w,win32con as c,win32api,pyautogui as pg
 from pyscreeze import Box
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('integrado_campo_windows',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
-win32api.SetCursorPos((800,600));root=tk.Tk();root.title('Visualização de Autos — SIMULAÇÃO');root.geometry('600x320+250+180');root.update();root.focus_force();root.update();h=w.GetAncestor(root.winfo_id(),2);cliente=root.winfo_id()
+win32api.SetCursorPos((800,600));root=tk.Tk();root.title('Visualização de Autos — SIMULAÇÃO');root.state('normal');root.geometry('600x320+250+180');root.update();root.focus_force();root.update();h=w.GetAncestor(root.winfo_id(),2);cliente=root.winfo_id()
 def esperar(t):
  limite=time.monotonic()+t
  while time.monotonic()<limite:root.update();time.sleep(.01)

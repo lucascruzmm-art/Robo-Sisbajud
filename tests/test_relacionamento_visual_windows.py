@@ -8,12 +8,12 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e)
 a=m.AplicativoVisual(r)
 try:
-    r.geometry('1366x850');r.update()
+    r.state('normal');r.geometry('1366x850');r.update()
     assert list(a.cabecalhos_rotinas)==['sisbajud','saj']
     for cab in a.cabecalhos_rotinas.values():
         assert not cab.find_withtag('quantidade')
         assert not any(cab.itemcget(i,'text') in ('5 funções','3 robôs') for i in cab.find_all() if cab.type(i)=='text')
-    a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+    a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
     assert not hasattr(a,'rel_modelo_botao')
     assert not any(str(w.cget('text')).lower() in ('modelo','modelo excel') for w in m.visitar_widgets(a.rel_frame) if isinstance(w,tk.ttk.Button))
     a.rel_dados=[dict(linha=i+1,processo=f'15000{i:02}-00.2026.8.26.0090',documento='00000000000',resultado='COM RELACIONAMENTO' if i%2 else 'SEM RELACIONAMENTO',quantidade='2',detalhe='') for i in range(1,41)]
@@ -22,14 +22,14 @@ try:
     assert all(w.cget('image') for w in (a.rel_abrir,a.rel_verificar,a.rel_excluir,a.rel_resultados_botao))
     assert a.rel_combo.cget('style')=='Relacionamento.TCombobox'
     for largura,altura in ((1366,850),(1280,800),(1000,680)):
-        r.geometry(f'{largura}x{altura}');r.update();a._exibicao.aplicar();r.update();a.rel_atualizar_visual()
+        r.state('normal');r.geometry(f'{largura}x{altura}');r.update();a._exibicao.aplicar();r.update();a.rel_atualizar_visual()
         assert a.rel_summary.winfo_rootx()+a.rel_summary.winfo_width()<=r.winfo_rootx()+r.winfo_width()
         cards=[w.master for w in a.rel_cards]
         assert all(cards[i].winfo_rootx()+cards[i].winfo_width()<=cards[i+1].winfo_rootx() for i in range(3))
         assert a.rel_tabela.winfo_height()>90
         assert a.rel_tabela.winfo_ismapped()
         assert all(w.winfo_ismapped() for w in a.rel_cards) or not a.rel_summary.winfo_ismapped()
-    r.geometry('1366x850');r.update();a.rel_tabela.yview_moveto(0);r.update();a.rel_atualizar_visual()
+    r.state('normal');r.geometry('1366x850');r.update();a.rel_tabela.yview_moveto(0);r.update();a.rel_atualizar_visual()
     tree=a.rel_tabela;ids=tree.get_children();first=ids[0]
     assert first in a.rel_badges
     a.rel_selecionar_badge(SimpleNamespace(state=0),first)

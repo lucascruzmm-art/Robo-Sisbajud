@@ -14,7 +14,7 @@ def ate(cond):
  while not cond() and time.monotonic()<fim:r.update();time.sleep(.02)
  r.update();assert cond()
 try:
- r.geometry('1366x850');r.update();a.caixas_acoes_interface['desdobrar_desbloqueio'].invoke();r.update()
+ r.state('normal');r.geometry('1366x850');r.update();a.caixas_acoes_interface['desdobrar_desbloqueio'].invoke();r.update()
  assert a._des_modo and a.desdobrar_opcoes_vars['desbloqueio'].get() and not a.desdobrar_opcoes_vars['resultado'].get()
  assert 'Desbloqueio' in a.des_titulo.cget('text') and 'disabled' in a.caixas_acoes_interface['desdobrar_transferencia'].state()
  _,planilhas,_=a.des_backend()

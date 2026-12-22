@@ -39,8 +39,8 @@ def main():
             for _ in range(8):
                 r.update(); time.sleep(.03)
         try:
-            a.sisbajud_vars['relacionamento'].set(True); a.atualizar_opcoes()
-            r.geometry('1180x700'); pump()
+            a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True); a.atualizar_opcoes()
+            r.state('normal');r.geometry('1180x700'); pump()
             a.planilha.set(str(entrada)); a.pasta.set(tmp); a.conferir(); pump()
             self_docs = [str(a.rel_tabela.item(str(n), 'values')[1]) for n in (2, 3, 4)]
             assert self_docs == [cpf, cnpj, '1234567891'], self_docs

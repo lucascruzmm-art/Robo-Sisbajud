@@ -33,6 +33,8 @@ def criar_aplicativo(Base,contexto):
             self.atualizar_colunas_saj()
             from rolagem_tabelas import instalar
             instalar(self)
+            from inicializacao_interface import preparar
+            preparar(self)
         def poll(self):
             retorno=super().poll()
             if getattr(self,'_saj_colunas_prontas',False):

@@ -18,7 +18,7 @@ def main():
   def pump():
    for _ in range(10):r.update();time.sleep(.03)
   try:
-   a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.geometry('1360x850');pump()
+   a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.state('normal');r.geometry('1360x850');pump()
    arq=Path(tmp)/'entrada.xlsx';w=Workbook();w.active.append(['Processo','Documento']);w.active.append(['1500001-00.2026.8.26.0090','123']);w.active.append(['1500002-00.2026.8.26.0090','01234567890']);w.save(arq);w.close();original=arq.read_bytes()
    a.planilha.set(str(arq));a.pasta.set(tmp);a.conferir();pump();assert len(a.rel_dados)==2 and a.rel_dados[0]['resultado']=='NÃO APTO'
    tree=a.rel_tabela

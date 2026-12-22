@@ -14,7 +14,7 @@ def ate(f):
  while not f() and time.monotonic()<fim:r.update();time.sleep(.01)
  assert f(),'Monitor não sinalizou a pausa'
 try:
- r.geometry('1366x850');r.update()
+ r.state('normal');r.geometry('1366x850');r.update()
  with patch.object(m.controle_execucao,'posicao_mouse',return_value=(300,300)) as posicao:
   for modo,acoes in casos:
    a._min_modo=modo=='minutar';a._rel_modo=modo=='relacionamento';a._des_modo=modo=='desdobramento'

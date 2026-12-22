@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from acompanhamento_execucao import acompanhar
 from controle_execucao import SinalExecucao
-root=tk.Tk();root.geometry('640x330+30+30');entry=ttk.Entry(root);entry.pack();tree=ttk.Treeview(root,columns=('processo',),show='headings',height=7);tree.heading('processo',text='Processo');tree.pack(fill='both',expand=True)
+root=tk.Tk();root.state('normal');root.geometry('640x330+30+30');entry=ttk.Entry(root);entry.pack();tree=ttk.Treeview(root,columns=('processo',),show='headings',height=7);tree.heading('processo',text='Processo');tree.pack(fill='both',expand=True)
 try:
  dados=[dict(linha=i,processo=f'{1500000+i}-00.2026.8.26.0090') for i in range(1,121)]
  for r in dados:tree.insert('','end',iid=str(r['linha']),values=(r['processo'],))

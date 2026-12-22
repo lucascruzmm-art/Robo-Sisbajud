@@ -15,7 +15,7 @@ def ate(predicado,tempo=6):
  while not predicado() and time.monotonic()<fim:root.update();time.sleep(.01)
  assert predicado(),'Prazo da interface'
 try:
- root.geometry('1366x850');root.update();a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();root.update()
+ root.state('normal');root.geometry('1366x850');root.update();a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();root.update()
  _,plan,svc=a.rel_backend()
  with tempfile.TemporaryDirectory() as tmp:
   a.rel_config_dir=Path(tmp)/'cfg';p=Path(tmp)/'entrada.xlsx';wb=Workbook();ws=wb.active;ws.append(['Processo','Documento'])
@@ -63,7 +63,7 @@ try:
    assert len(list(Path(tmp).glob('Execucao_*')))==3
    a.fechar_aviso_controle()
   a.rel_dados[0].update(resultado='SEM RELACIONAMENTO');a.rel_renderizar();root.update()
-  root.geometry('1100x720');root.update()
+  root.state('normal');root.geometry('1100x720');root.update()
   for card in a.rel_cards:assert card.winfo_ismapped()
   root.update();root.after(1,lambda:None)
   from PIL import ImageGrab

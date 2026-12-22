@@ -13,7 +13,7 @@ def main():
     import tkinter as tk
     root=tk.Tk();a=m.AplicativoVisual(root)
     try:
-        root.geometry('1280x720');root.update()
+        root.state('normal');root.geometry('1280x720');root.update()
         a._controle_preparacao=(('1','PROCESSO FICTICIO 1'),('2','PROCESSO FICTICIO 2'))
         a.definir_executando(True);a.parar.antes_processo('PROCESSO FICTICIO 1')
         a.evento('pausa_saj','Não foi possível recuperar a conexão em 3 minutos.')

@@ -71,7 +71,7 @@ def main():
  m.controle_execucao.posicao_mouse=lambda:(300,300)
  root=tk.Tk();a=m.AplicativoVisual(root)
  try:
-  root.geometry('1280x720');root.update()
+  root.state('normal');root.geometry('1280x720');root.update()
   for v in a.acoes_vars.values():v.set(False)
   for grupo in a.subopcoes_vars:
    for v in a.subopcoes_vars[grupo].values():v.set(False)

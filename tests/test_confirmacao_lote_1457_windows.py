@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import win32gui as w,win32process as p
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import controle_execucao as c
-root=tk.Tk();root.title('Ensaio de confirmação do lote');root.geometry('450x180+200+150');root.update();root.focus_force();root.update()
+root=tk.Tk();root.title('Ensaio de confirmação do lote');root.state('normal');root.geometry('450x180+200+150');root.update();root.focus_force();root.update()
 class Base:
  def iniciar(self,lote,retomar=False):self.chamados.append((lote,retomar,self._reinicio_lote_confirmado))
 classe=c.criar_aplicativo(Base,{'tk':tk,'principal':NS(ttk=NS(),messagebox=messagebox)})

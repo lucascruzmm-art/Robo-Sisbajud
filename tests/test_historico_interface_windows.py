@@ -8,7 +8,7 @@ l=importlib.machinery.SourceFileLoader('gui144',str(b/'robosisbajud_integrado_5f
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e)
 with patch('atualizacoes.iniciar'):a=m.AplicativoVisual(r)
 try:
- r.geometry('1366x850');r.update();assert a.btn_apagar_historico.winfo_ismapped()
+ r.state('normal');r.geometry('1366x850');r.update();assert a.btn_apagar_historico.winfo_ismapped()
  import historico_controle as h
  from relacionamento_bancario.planilhas import preparar_registro
  from minutar_sisbajud.servico import ler_planilha
@@ -55,7 +55,7 @@ try:
    assert row['resultado'] in ('PENDENTE','Pronto para consultar'),(modo,row)
    assert getattr(a,prefixo+'_plano')==[]
   for dim in ('1366x850','1000x680'):
-   r.geometry(dim);r.update();a._exibicao.aplicar();r.update();assert a.btn_apagar_historico.winfo_ismapped()
+   r.state('normal');r.geometry(dim);r.update();a._exibicao.aplicar();r.update();assert a.btn_apagar_historico.winfo_ismapped()
  assert not erros,erros
  print('PASSOU: botão comum, confirmação, histórico limpo nos quatro modos, PDFs preservados, lista liberada e divergência sem colorir a linha nem repetir nos detalhes.')
 finally:

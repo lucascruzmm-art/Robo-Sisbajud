@@ -11,7 +11,7 @@ a=m.AplicativoVisual(r)
 m.principal.messagebox.showinfo=Mock()
 m.principal.messagebox.showerror=Mock(side_effect=lambda titulo,texto,**kw:(_ for _ in ()).throw(AssertionError(texto)))
 try:
- r.state('normal');r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.state('normal');r.geometry('1366x768+0+0');r.update()
  with tempfile.TemporaryDirectory() as tmp:
   p=Path(tmp); f=p/'obs.xlsx';wb=Workbook();ws=wb.active;ws.append(['Número do Processo','Observação']);ws.append(['1506296-66.2022.8.26.0090',' Texto livre com ação.\nOutra linha. ']);wb.save(f)
   for v in a.acoes_vars.values():v.set(False)
@@ -43,7 +43,7 @@ finally:
  for tarefa in r.tk.call('after','info'):r.after_cancel(tarefa)
  r.destroy()
 # Diálogo nativo real, reconhecido pelo título e pelo proprietário SAJ.
-r=tk.Tk();r.title('Sistema de Automação da Justiça - Primeiro Grau');r.geometry('800x600+0+0');r.update()
+r=tk.Tk();r.title('Sistema de Automação da Justiça - Primeiro Grau');r.state('normal');r.geometry('800x600+0+0');r.update()
 d=tk.Toplevel(r);d.title('Pendências e Prazos do Processo');d.geometry('500x250+100+100');d.transient(r);d.attributes('-topmost',True)
 fechamentos=[]
 def fechar(e=None):fechamentos.append('enter');d.destroy()

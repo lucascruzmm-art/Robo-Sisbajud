@@ -9,7 +9,7 @@ r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e)
 with patch('atualizacoes.iniciar'):
  a=m.AplicativoVisual(r)
 try:
- r.geometry('1250x800');r.update()
+ r.state('normal');r.geometry('1250x800');r.update()
  assert len(a._selecoes_integradas)==4
  from tabelas_integradas import selecionar
  a.sisbajud_vars['minutar'].set(True);a.atualizar_opcoes();r.update()
@@ -26,7 +26,7 @@ try:
  for key,valor in [('magistrado','NOVO JUIZ'),('exequente','NOVO EXEQUENTE'),('executado','NOVO EXECUTADO'),('documento','11144477735'),('valor','20,00'),('resultado','Conferido manualmente')]:a.min_editar('2',key,valor)
  assert a.min_dados[0]['values'][0]=='NOVO JUIZ'
  assert a.min_dados[0]['resultado']=='Conferido manualmente'
- a.sisbajud_vars['minutar'].set(False);a.atualizar_opcoes();a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+ a.sisbajud_vars['minutar'].set(False);a.atualizar_opcoes();a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
  assert a.rel_tabela.heading('relacionamento','text')=='Relacionamento'
  assert a.rel_tabela.heading('nome','text')=='Nome'
  from relacionamento_bancario.planilhas import preparar_registro

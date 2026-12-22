@@ -9,7 +9,7 @@ m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de r
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e)
 a=m.AplicativoVisual(r)
 try:
- r.state('normal');r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.state('normal');r.geometry('1366x768+0+0');r.update()
  assert not a.numeros_etapas
  assert set(a.cabecalhos_rotinas)=={'saj','sisbajud'}
  assert [a.cabecalhos_rotinas[g].itemcget(a.cabecalhos_rotinas[g].find_withtag('titulo')[0],'text') for g in ('saj','sisbajud')]==['ROTINA SAJ','ROTINA SISBAJUD']
@@ -53,7 +53,7 @@ try:
  a.definir_executando(False)
  canvas=a.caixa_ignorar_erros.master.master
  for largura,altura in ((1366,768),(1280,720),(1000,680)):
-  r.geometry(f'{largura}x{altura}+0+0');canvas.yview_moveto(0);r.update()
+  r.state('normal');r.geometry(f'{largura}x{altura}+0+0');canvas.yview_moveto(0);r.update()
   assert a.cabecalhos_rotinas['sisbajud'].winfo_rooty()<a.cabecalhos_rotinas['saj'].winfo_rooty()
   assert a.linhas_funcoes['relacionamento'].winfo_rooty()+a.linhas_funcoes['relacionamento'].winfo_height()<=canvas.winfo_rooty()+canvas.winfo_height()
   canvas.yview_moveto(1);r.update()

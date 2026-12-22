@@ -6,7 +6,7 @@ from unittest.mock import patch
 from types import SimpleNamespace as NS
 from openpyxl import load_workbook
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('colunas_saj_ui',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
-root=tk.Tk();app=m.AplicativoVisual(root);root.geometry('1700x900+0+0');root.update()
+root=tk.Tk();app=m.AplicativoVisual(root);root.state('normal');root.geometry('1700x900+0+0');root.update()
 try:
  for acao,v in app.acoes_vars.items():v.set(acao in ('juntada','sigilo','liberacao','observacao'))
  app.atualizar_opcoes();root.update()

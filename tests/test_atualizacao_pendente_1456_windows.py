@@ -7,7 +7,7 @@ import win32gui as w
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import atualizacao_documental as d
 import recuperacao_saj as n
-root=tk.Tk();root.title('Digitalização de Peças Processuais — ENSAIO');root.geometry('650x400+200+150');root.update();root.focus_force();root.update()
+root=tk.Tk();root.title('Digitalização de Peças Processuais — ENSAIO');root.state('normal');root.geometry('650x400+200+150');root.update();root.focus_force();root.update()
 page=w.GetAncestor(root.winfo_id(),2)
 def aguardar(s):
  limite=time.monotonic()+s

@@ -21,7 +21,7 @@ try:
   taskbar=p/'TaskBar';taskbar.mkdir();atalho=taskbar/lnk.name;shutil.copy2(lnk,atalho);assert atualizar(p,[taskbar]);s=w.CreateShortcut(str(atalho));assert (s.TargetPath,s.Arguments)==antes;assert 'robo_sisbajud_barras_vetorial.ico' in s.IconLocation
  # Evidência visual, sem alterar outros elementos do aplicativo.
  from PIL import ImageGrab
- r.geometry('480x180+40+40');tk.Label(r,text='Ícone oficial aplicado à janela e à barra de tarefas.').pack(pady=30);r.update()
+ r.state('normal');r.geometry('480x180+40+40');tk.Label(r,text='Ícone oficial aplicado à janela e à barra de tarefas.').pack(pady=30);r.update()
  saida=b/'dist/validacao';saida.mkdir(parents=True,exist_ok=True);ImageGrab.grab().save(saida/'icone_windows.png')
  print('PASSOU: ícone da janela/tarefa e atalho com destino preservado.')
 finally:r.destroy()

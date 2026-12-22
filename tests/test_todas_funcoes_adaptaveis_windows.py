@@ -31,14 +31,14 @@ def main():
    for caso in [(x,) for x in acoes]+[acoes]:
     for k,var in a.acoes_vars.items():var.set(k in caso)
     a.subopcoes_vars['sigilo']['decisao'].set('sigilo' in caso);a.subopcoes_vars['transicao']['transicao_fila'].set('transicao' in caso)
-    a.atualizar_opcoes();a.conferir();r.geometry('1000x560+0+0');a._exibicao.agendar();pump()
+    a.atualizar_opcoes();a.conferir();r.state('normal');r.geometry('1000x560+0+0');a._exibicao.agendar();pump()
     t=a.tabela;vis=[i for i in t.get_children() if t.bbox(i)];assert len(vis)>=3,(caso,dpi,len(vis),erros)
     for x in [t,a.btn_excluir,*a._exibicao.botoes]:visivel(x)
     assert len(a.registros)==40 and not any(x['erro'] for x in a.registros.values())
     dados.append(dict(dpi=dpi,funcoes=caso,linhas=len(vis)))
    primeiro=t.get_children()[0];ultimo=t.get_children()[-1];t.selection_set(primeiro);original=copy.deepcopy(a.registros)
    for w,h in ((1360,560),(1280,640),(1000,560),(1360,850)):
-    r.geometry(f'{w}x{h}+0+0');a._exibicao.agendar();pump()
+    r.state('normal');r.geometry(f'{w}x{h}+0+0');a._exibicao.agendar();pump()
     assert t.selection()==(primeiro,) and a.registros==original
     for x in [t,a.btn_excluir,*a._exibicao.botoes]:visivel(x)
     barras=[x for x in t.master.winfo_children() if isinstance(x,ttk.Scrollbar)];assert len(barras)==2
@@ -51,7 +51,7 @@ def main():
     a.abas.select(a.aba_historico);pump();visivel(a.log)
     sy=next(x for x in a.aba_historico.winfo_children() if isinstance(x,ttk.Scrollbar));visivel(sy)
     a.abas.select(0);pump()
-   r.geometry('1000x560');a._exibicao.agendar();pump()
+   r.state('normal');r.geometry('1000x560');a._exibicao.agendar();pump()
    canvas=a._exibicao.canvas;canvas.yview_moveto(1);pump()
    sidebar=next(x for x in canvas.master.winfo_children() if isinstance(x,ttk.Scrollbar));visivel(sidebar)
    # Todos os controles da lateral podem ser alcançados por rolagem.
@@ -59,7 +59,7 @@ def main():
    canvas.yview_moveto(0);pump()
    if dpi==96:
     from PIL import ImageGrab
-    r.geometry('1360x560+0+30');a._exibicao.agendar();pump()
+    r.state('normal');r.geometry('1360x560+0+30');a._exibicao.agendar();pump()
     ImageGrab.grab((r.winfo_rootx(),r.winfo_rooty(),r.winfo_rootx()+r.winfo_width(),r.winfo_rooty()+r.winfo_height())).save(os.environ['ROBO_TEST_SCREENSHOT'])
    assert not erros,erros
    Path(os.environ['ROBO_TEST_GEOMETRIAS']).write_text(json.dumps(dados,indent=2))

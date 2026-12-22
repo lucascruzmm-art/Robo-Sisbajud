@@ -8,7 +8,7 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 r=tk.Tk();a=m.AplicativoVersao11(r);clock=[100.];chamadas=[]
 try:
- r.state('normal');r.geometry('1366x768+0+0');r.update()
+ r.state('normal');r.state('normal');r.geometry('1366x768+0+0');r.update()
  for v in a.acoes_vars.values():v.set(False)
  a.subopcoes_vars['sigilo']['decisao'].set(False);a.subopcoes_vars['transicao']['transicao_fila'].set(False)
  a.acoes_vars['liberacao'].set(True)

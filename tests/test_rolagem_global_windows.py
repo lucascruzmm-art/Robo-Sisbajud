@@ -3,7 +3,7 @@ import sys,json,tkinter as tk,importlib.machinery,importlib.util
 from tkinter import ttk
 from pathlib import Path
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('rolagem_ui',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
-root=tk.Tk();app=m.AplicativoVisual(root);root.geometry('1050x700+0+0');root.update()
+root=tk.Tk();app=m.AplicativoVisual(root);root.state('normal');root.geometry('1050x700+0+0');root.update()
 try:
  assert root.title()==m.TITULO
  assert m.TITULO==json.loads((b/'VERSAO.json').read_text(encoding='utf-8'))['titulo']

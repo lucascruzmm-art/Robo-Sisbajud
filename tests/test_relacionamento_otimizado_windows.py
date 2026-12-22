@@ -21,7 +21,7 @@ def main():
         w.save(arq);w.close();antes=arq.read_bytes()
         root=tk.Tk();erros=[];root.report_callback_exception=lambda *e:erros.append(str(e));a=m.AplicativoVisual(root)
         try:
-            a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();root.geometry('1180x700');root.update()
+            a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();root.state('normal');root.geometry('1180x700');root.update()
             a.planilha.set(str(arq));a.pasta.set(tmp);a.conferir();root.update()
             assert len(a.rel_dados)==5000
             a.rel_plano=[r['processo'] for r in a.rel_dados]

@@ -7,7 +7,7 @@ import win32gui as w,win32con as c,win32api
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import juntada_pendente as j
 import recuperacao_saj as n
-root=tk.Tk();root.title('Digitalização de Peças Processuais — ENSAIO');root.geometry('700x450+200+150');root.update();root.focus_force();root.update()
+root=tk.Tk();root.title('Digitalização de Peças Processuais — ENSAIO');root.state('normal');root.geometry('700x450+200+150');root.update();root.focus_force();root.update()
 page=w.GetAncestor(root.winfo_id(),2);client=root.winfo_id()
 def aguardar(s):
  limite=time.monotonic()+s

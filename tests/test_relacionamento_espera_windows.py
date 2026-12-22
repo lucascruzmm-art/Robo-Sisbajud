@@ -10,7 +10,7 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 m.principal.messagebox.askyesno=lambda *args,**kwargs:True  # Confirmação de reinício nos ensaios automatizados.
 r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e);a=m.AplicativoVisual(r)
 try:
- r.geometry('1366x850');r.update();a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+ r.state('normal');r.geometry('1366x850');r.update();a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
  _,planilhas,_=a.rel_backend()
  with tempfile.TemporaryDirectory() as tmp:
   a.rel_config_dir=Path(tmp)/'config';entrada=Path(tmp)/'entrada.xlsx';w=Workbook();w.active.append(['Processo','Documento']);w.active.append(['15000010020268260090','12345678901']);w.save(entrada);w.close()

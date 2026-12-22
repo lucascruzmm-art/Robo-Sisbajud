@@ -18,13 +18,13 @@ def main():
   def pump():
    for _ in range(10):r.update();time.sleep(.03)
   try:
-   pump();a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();pump()
+   pump();a.consulta_relacionamento.set(True);a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();pump()
    _,planilhas,_=a.rel_backend()
    a.rel_dados=[planilhas.preparar_registro(f'15000{i:02d}-00.2026.8.26.0090','01234567890',i+2) for i in range(40)]
    a.rel_renderizar();a.rel_aba.set('Aba selecionada');a.rel_conexao.set('Conectado');a.rel_tabela.selection_set('2');pump()
    original=copy.deepcopy(a.rel_dados);dados=[]
    for w,h in ((1360,560),(1280,640),(1000,560),(1360,850)):
-    r.geometry(f'{w}x{h}+0+0');a._exibicao.agendar();pump()
+    r.state('normal');r.geometry(f'{w}x{h}+0+0');a._exibicao.agendar();pump()
     t=a.rel_tabela;t.yview_moveto(0);pump();vis=[i for i in t.get_children() if t.bbox(i)]
     dados.append(dict(dpi=dpi,tamanho=[w,h],compacto=a._exibicao.modo,tabela=[t.winfo_width(),t.winfo_height()],linhas=len(vis)))
     assert len(vis)>=3,(dados[-1],erros)
@@ -42,7 +42,7 @@ def main():
      assert a._exibicao.rel_linha.winfo_ismapped() and a._exibicao.rel_fim.winfo_ismapped()
     else:assert a.rel_summary.winfo_ismapped()
     assert not erros,erros
-   r.geometry('1000x560');a._exibicao.agendar();pump()
+   r.state('normal');r.geometry('1000x560');a._exibicao.agendar();pump()
    chamados=[]
    for copia,fonte in a._exibicao.rel_atalhos:
     anterior=fonte.cget('command');fonte.configure(command=lambda f=fonte:chamados.append(str(f)))
@@ -56,7 +56,7 @@ def main():
    a.rel_fila.put(('linhas',copy.deepcopy(a.rel_dados)));a.rel_poll();a.definir_executando(False);pump()
    assert set(a.rel_plano)==a.rel_falhas and not a.btn_retomar_erros.instate(['disabled'])
    if dpi==96:
-    r.geometry('1360x560+0+30');a._exibicao.agendar();a.rel_tabela.yview_moveto(0);pump()
+    r.state('normal');r.geometry('1360x560+0+30');a._exibicao.agendar();a.rel_tabela.yview_moveto(0);pump()
     from PIL import ImageGrab
     ImageGrab.grab((r.winfo_rootx(),r.winfo_rooty(),r.winfo_rootx()+r.winfo_width(),r.winfo_rooty()+r.winfo_height())).save(os.environ['ROBO_TEST_SCREENSHOT'])
    assert not erros,erros

@@ -8,7 +8,7 @@ spec = importlib.util.spec_from_loader(loader.name,loader)
 m = importlib.util.module_from_spec(spec); loader.exec_module(m)
 r = tk.Tk(); a = m.AplicativoVersao11(r)
 try:
-    r.state('normal'); r.geometry('1366x768+0+0'); r.update()
+    r.state('normal'); r.state('normal');r.geometry('1366x768+0+0'); r.update()
     assert '00:00:00' in a.tempos_execucao.get()
     with patch.object(m.time,'monotonic',return_value=100): a.definir_executando(True)
     for iid in ('1','2','3'):
@@ -30,12 +30,12 @@ try:
     assert 'Erros: 1' in a.resumo_execucao.get()
     assert 'Média por processo: 00:00:30' in a.tempos_execucao.get()
     for largura in (1366,1024):
-        r.geometry(f'{largura}x768+0+0');r.update()
+        r.state('normal');r.geometry(f'{largura}x768+0+0');r.update()
         left=a.rotulo_resumo;right=a.rotulo_tempos
         assert left.winfo_rootx()+left.winfo_width()<=right.winfo_rootx(),(largura,'sobreposição')
         assert right.winfo_rootx()+right.winfo_width()<=r.winfo_rootx()+r.winfo_width(),(largura,'fora da tela')
         assert right.winfo_rooty()+right.winfo_height()<=a.progresso.winfo_rooty()
-    r.geometry('1366x768+0+0');r.update()
+    r.state('normal');r.geometry('1366x768+0+0');r.update()
     from PIL import ImageGrab
     ImageGrab.grab().save(str(b.parent/'interface_1_3_21.png'))
     with patch.object(m.time,'monotonic',return_value=300):a.definir_executando(True)
