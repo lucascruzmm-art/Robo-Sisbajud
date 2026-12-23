@@ -19,7 +19,7 @@ class Preparo(unittest.TestCase):
   x.localizar.return_value=None;x.campo_processo.return_value=(None,(12,15))
   m.observacao.Motor.consultar_processo(x,{'processo':'1500018-07.2019.8.26.0090'})
   self.conferir()
-  self.raw.write.assert_called_once_with('1500018072019',interval=.1)
+  self.raw.write.assert_called_once_with('1500018072019',interval=0.05)
   self.raw.hotkey.assert_called_once_with('alt','c')
   self.assertEqual(x.aguardar.call_args_list,[call(.25),call(.25),call(1)])
  def test_codigo(self):

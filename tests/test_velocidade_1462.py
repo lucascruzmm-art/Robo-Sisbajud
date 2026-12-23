@@ -34,7 +34,7 @@ class Velocidade(unittest.TestCase):
   x.consultar_processo(registro)
   self.assertAlmostEqual(self.t,1.25)
   x.garantir_pesquisar.assert_not_called()
-  self.raw.write.assert_called_once_with('1500018072019',interval=.1)
+  self.raw.write.assert_called_once_with('1500018072019',interval=0.05)
   self.raw.hotkey.assert_called_once_with('alt','c')
   self.assertEqual(self.raw.PAUSE,.25)
   x.consultar_processo(registro)

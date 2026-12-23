@@ -1490,7 +1490,7 @@ class Motor:
                 self.log(f'[Tempo] Clique até digitação no Fluxo: {time.monotonic()-inicio:.3f}s')
             self.pg.write(
                 digitos(registro['processo'])[:13],
-                interval=.1,
+                interval=0.05,
             )
             self.aguardar(1)
 

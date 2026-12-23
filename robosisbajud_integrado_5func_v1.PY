@@ -1536,7 +1536,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.clicar_campo_processo()
         self.tecla('home', pausa=0.5)
         self.verificar()
-        self.pg.write(principal.digitos(registro['processo']), interval=0.1)
+        self.pg.write(principal.digitos(registro['processo']), interval=0.05)
         self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO)
         self.etapa('carregar processo com Tab')
         self.monitorar_pendencias = True

@@ -32,7 +32,7 @@ class Tempos(unittest.TestCase):
  def test_digitacao_preserva_intervalo_e_reduz_esperas(self):
   x=self.x;x.acoes_integradas=('sigilo',);x.clicar_campo_processo=x.tecla=Mock();x.pg=NS(write=Mock());x.localizar=Mock(return_value=None);x.aguardar=Mock()
   x.carregar_processo({'processo':'1500018-07.2019.8.26.0090'})
-  x.pg.write.assert_called_once_with('15000180720198260090',interval=.1)
+  x.pg.write.assert_called_once_with('15000180720198260090',interval=0.05)
   x.tecla.assert_any_call('home',pausa=.5);x.tecla.assert_any_call('tab',pausa=.5);x.aguardar.assert_called_once_with(.5)
  def test_limpeza_frustrada_impede_digitacao_e_tab(self):
   x=self.x;x.tela_atual='digitalizacao'
