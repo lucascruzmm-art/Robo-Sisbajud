@@ -1540,24 +1540,20 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def carregar_processo(self, registro):
         if getattr(self,'tela_atual',None)!='digitalizacao':
             return self._consultar_numero(registro)
-        numero=principal.digitos(registro['processo'])
-        curto=cnj_digitalizacao.entrada(numero)
         for tentativa in range(2):
             try:
-                self._entrada_digital=curto
                 self._consultar_numero(registro)
-                if curto!=numero:
+                if tentativa:
                     self.conferir_processo_recuperado(registro,autos=False)
                 return
-            except continuidade.NumeroInexistente as exc:
+            except continuidade.ConsultaSemResultado as exc:
                 self._digitando_cnj=False
                 self.aguardar_fim_aviso(exc.args[0])
                 if tentativa:
                     self.limpar_para_proximo()
                     raise
-                self.log('Número inexistente. Limpar e consultar novamente o mesmo processo.')
+                self.log('Consulta sem identificação única. Limpar e consultar novamente o mesmo processo.')
             finally:
-                self._entrada_digital=None
                 self._digitando_cnj=False
 
     def aguardar_fim_aviso(self,h):
@@ -1575,7 +1571,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # Toda digitação nestas páginas exige confirmação de campo vazio.
         if getattr(self, 'tela_atual', None) in ('digitalizacao', 'autos'):
             self.limpar_para_proximo()
-        self._digitando_cnj=bool(getattr(self,'_entrada_digital',None))
+        self._digitando_cnj=getattr(self,'tela_atual',None)=='digitalizacao'
         if ('transicao' not in self.acoes_integradas or 'transicao' in getattr(self,'concluidas',())
                 or 'transicao' in getattr(self,'_falhas_funcoes',set())):
             return super().carregar_processo(registro)
@@ -1583,7 +1579,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.clicar_campo_processo()
         self.tecla('home', pausa=0.5)
         self.verificar()
-        self.pg.write(getattr(self,'_entrada_digital',None) or principal.digitos(registro['processo']), interval=0.05)
+        self.pg.write(principal.digitos(registro['processo']), interval=0.05)
         self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO)
         self.etapa('carregar processo com Tab')
         self.monitorar_pendencias = True
@@ -3661,7 +3657,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         def rodar(acao, funcao):
             if acao not in acoes:return
             if contexto.get('numero_inexistente') and acao not in self.concluidas:
-                detalhe='Número inexistente após duas consultas. Etapa não executada.'
+                detalhe='Processo não identificado de forma única após duas consultas. Etapa não executada.'
                 self._falhas_funcoes.add(acao)
                 self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
                 return False
@@ -3712,9 +3708,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
                         self.registrar_resultado_funcao(registro,acao,'Pendente','Pausado pelo mouse; retomar esta função.')
                         raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
-                    if isinstance(exc,continuidade.NumeroInexistente):
+                    if isinstance(exc,continuidade.ConsultaSemResultado):
                         contexto['numero_inexistente']=True
-                        detalhe='Número inexistente após duas consultas. Seguir para o próximo processo.'
+                        detalhe='Processo não identificado de forma única após duas consultas. Seguir para o próximo processo.'
                         self.falhas_acoes.append(detalhe)
                         self._falhas_funcoes.add(acao)
                         self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)

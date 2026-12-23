@@ -26,7 +26,7 @@ try:
     for numero in ('0000012-34.2025.8.26.0090','0000012-34.2025.8.26.0090','0000013-56.2025.8.26.0090'):
         x.acoes_integradas=('juntada','peticoes')
         x.carregar_processo({'processo':numero})
-        assert campo.window_text()==m.principal.digitos(numero)[:13]
+        assert campo.window_text()==m.principal.digitos(numero)
     limpar()
     x.garantir_pesquisar=x.preparar_regiao_resultado=x.aguardar_grade_limpa=x.verificar_foco_consulta=Mock()
     x.campo_processo=Mock(return_value=(None,(300,230)))

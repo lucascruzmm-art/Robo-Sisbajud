@@ -24,7 +24,15 @@ class FalhaEtapa(BaseException):
     """
 
 
-class NumeroInexistente(FalhaEtapa):
+class ConsultaSemResultado(FalhaEtapa):
+    pass
+
+
+class SelecaoProcessos(ConsultaSemResultado):
+    pass
+
+
+class NumeroInexistente(ConsultaSemResultado):
     pass
 
 
@@ -121,6 +129,8 @@ def classificar(janela):
 
 
 def botao_dispensa(janela, tipo):
+    if normalizar(janela.titulo)=='SELECAO DE PROCESSOS':
+        return next((b for b in janela.botoes if b.habilitado and normalizar(b.texto) in ('FECHAR','CANCELAR')),None)
     # Nunca interpretar Sim, Salvar, Excluir, Confirmar etc. como dispensa.
     permitidos = ('CANCELAR', 'FECHAR', 'OK') if tipo == 'tecnica' else ('CANCELAR', 'FECHAR')
     for nome in permitidos:
@@ -317,6 +327,12 @@ class Supervisor:
                 if janela and janela.pertence_saj and janela.modal and not esperada(
                         janela, getattr(self.motor, 'fase', ''), self.recuperando):
                     tipo = classificar(janela)
+                    if (getattr(self.motor,'_digitando_cnj',False) is True
+                            and normalizar(janela.titulo)=='SELECAO DE PROCESSOS'
+                            and tipo not in ('sessao','conexao')):
+                        if self.motor.dispensar_janela_recuperacao(janela):
+                            raise SelecaoProcessos(janela.hwnd)
+                        raise FalhaEtapa('Seleção de Processos ainda aberta. Nenhum processo escolhido.')
                     if (getattr(self.motor,'_digitando_cnj',False) is True
                             and normalizar(janela.titulo)=='AVISO' and tipo not in ('sessao','conexao')):
                         ativos=[b for b in janela.botoes if b.habilitado]

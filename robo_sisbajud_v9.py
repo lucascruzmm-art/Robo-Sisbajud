@@ -2785,7 +2785,7 @@ class Motor:
 
         self.verificar()
         self.pg.write(
-            getattr(self,'_entrada_digital',None) or digitos(registro['processo']), interval=0.05
+            digitos(registro['processo']), interval=0.05
         )
         if ponto:
             ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,

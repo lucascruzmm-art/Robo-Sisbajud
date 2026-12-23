@@ -26,5 +26,5 @@ class Digitacao(unittest.TestCase):
         x.acoes_integradas=('transicao','juntada')
         x.carregar_processo({'processo':'0000013-56.2025.8.26.0090'})
         self.assertEqual(eventos.mock_calls,
-            [call.limpar(),call.digitar('0000012342025',interval=.05)]*2+
-            [call.limpar(),call.digitar('0000013562025',interval=.05)])
+            [call.limpar(),call.digitar('00000123420258260090',interval=.05)]*2+
+            [call.limpar(),call.digitar('00000135620258260090',interval=.05)])
