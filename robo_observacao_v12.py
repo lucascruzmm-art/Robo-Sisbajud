@@ -1439,7 +1439,16 @@ class Motor:
         return False
 
     def consultar_processo(self, registro):
-        self.garantir_pesquisar()
+        rapida = getattr(self, '_consulta_observacao', False) is True
+        aba = getattr(self, '_aba_imediata', None) if rapida else None
+        if aba is not None:
+            self._aba_imediata = None
+            self.verificar()
+            janela_saj_no_ponto(aba)
+        else:
+            aba = self.garantir_pesquisar()
+        if rapida:
+            self.aba_pesquisa = aba
 
         nova = self.localizar(
             'obs_nova', tempo=.6, opcional=True
@@ -1463,14 +1472,22 @@ class Motor:
 
             self.verificar()
             preparo = getattr(self, 'entrada_preparo', self.pg)
+            if rapida:
+                preparo = getattr(self, 'entrada_pesquisa_rapida', preparo)
+            pausa = .055 if rapida else .25
+            inicio = time.monotonic()
             preparo.click(*ponto)
-            self.aguardar(.25)
+            self.aguardar(pausa)
 
             preparo.hotkey('ctrl', 'a')
             preparo.press('backspace')
             preparo.press('home')
-            self.aguardar(.25)
+            self.aguardar(pausa)
 
+            if rapida:
+                self.verificar()
+                self.verificar_foco_consulta()
+                self.log(f'[Tempo] Clique até digitação no Fluxo: {time.monotonic()-inicio:.3f}s')
             self.pg.write(
                 digitos(registro['processo'])[:13],
                 interval=.1,
@@ -1503,8 +1520,9 @@ class Motor:
 
     def selecionar_texto_observacao(self):
         # Seleção completa do campo multilinha, sem Ctrl+A.
-        self.pg.hotkey('ctrl', 'home')
-        self.pg.hotkey('ctrl', 'shift', 'end')
+        entrada = getattr(self, 'entrada_editor', self.pg)
+        entrada.hotkey('ctrl', 'home')
+        entrada.hotkey('ctrl', 'shift', 'end')
 
     def ler_texto_observacao(self, ponto):
         from pywinauto import Desktop
@@ -1538,14 +1556,15 @@ class Motor:
 
         # O texto já colado pode ser lido diretamente do Memo/Edit,
         # sem depender de o controle implementar Ctrl+C.
-        limite = time.monotonic() + 2
+        rapido = hasattr(self, 'entrada_editor')
+        limite = time.monotonic() + (1.25 if rapido else 2)
         while time.monotonic() < limite:
             conferir_janela()
             lido = self.ler_texto_observacao(ponto)
             if lido is not None and comparar(lido) == comparar(texto):
                 self.log('Texto completo conferido diretamente no campo de observação.')
                 return
-            self.aguardar(.2)
+            self.aguardar(.1 if rapido else .2)
 
         for atalho in (('ctrl', 'c'), ('ctrl', 'insert')):
             conferir_janela()
@@ -1615,19 +1634,24 @@ class Motor:
 
         try:
             self.verificar()
-            self.pg.click(x, y)
-            self.aguardar(.5)
+            entrada = getattr(self, 'entrada_editor', self.pg)
+            inicio = time.monotonic()
+            entrada.click(x, y)
+            self.aguardar(.1 if entrada is not self.pg else .5)
 
             janela_saj_no_ponto(titulo)
 
             self.selecionar_texto_observacao()
             pyperclip.copy(texto)
             janela_saj_no_ponto(ponto)
-            self.pg.hotkey('ctrl', 'v')
-            self.aguardar(1)
+            colagem = time.monotonic()
+            entrada.hotkey('ctrl', 'v')
+            if entrada is self.pg:
+                self.aguardar(1)
 
             self.etapa('conferir o texto colado na observação')
             self.conferir_texto_observacao(titulo, ponto, texto)
+            self.log(f'[Tempo] Preparação da observação: {colagem-inicio:.3f}s | Colagem e conferência: {time.monotonic()-colagem:.3f}s')
             self.verificar()
             janela_saj_no_ponto(ponto)
             self.pg.press('right')

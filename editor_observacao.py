@@ -149,7 +149,7 @@ class EditorConferido:
         self.verificar()
         ponto = leitor.exigir(campo)
         if leitor.foco(campo.janela) != campo.hwnd:
-            self.pg.click(*ponto)
+            getattr(self, 'entrada_editor', self.pg).click(*ponto)
         limite = time.monotonic() + 1.5
         while leitor.foco(campo.janela) != campo.hwnd and time.monotonic() < limite:
             self.aguardar(.1)
@@ -187,11 +187,11 @@ class EditorConferido:
                             self.verificar(); leitor.escrever_diretamente(campo, texto)
                         else:
                             self.verificar(); leitor.exigir(campo, foco=True)
-                            self.pg.hotkey('ctrl', 'v')
+                            getattr(self, 'entrada_editor', self.pg).hotkey('ctrl', 'v')
                     else:
                         self.log(f'Observação: preenchimento direto no campo, tentativa {tentativa}/3.')
                         self.verificar(); leitor.escrever_diretamente(campo, texto)
-                    limite = time.monotonic() + 2
+                    limite = time.monotonic() + (1.25 if tentativa == 1 and hasattr(self, 'entrada_editor') else 2)
                     while time.monotonic() < limite:
                         self.verificar()
                         lido = leitor.ler(campo)

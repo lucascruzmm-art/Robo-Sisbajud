@@ -59,16 +59,17 @@ class RetirarAtalhoCtrlA(ast.NodeTransformer):
 
 class EntradaPreparo:
     """Pausa local apenas antes da digitação, sem mudar o padrão compartilhado."""
-    def __init__(self, protegida):
+    def __init__(self, protegida, pausa=.05):
         self.protegida = protegida
+        self.pausa = pausa
 
     def __getattr__(self, nome):
-        if nome not in ('click', 'press', 'keyDown', 'keyUp'):
+        if nome not in ('click', 'press', 'keyDown', 'keyUp', 'hotkey'):
             raise AttributeError(nome)
         comando = getattr(self.protegida, nome)
         def executar(*args):
             resultado = comando(*args, _pause=False)
-            time.sleep(.05)
+            time.sleep(self.pausa)
             return resultado
         return executar
 
@@ -1012,6 +1013,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.observador.pg = TecladoProtegido(self.observador.pg)
         self.pendencias.pg = TecladoProtegido(self.pendencias.pg)
         self.observador.entrada_preparo = EntradaPreparo(self.observador.pg)
+        self.observador.entrada_pesquisa_rapida = EntradaPreparo(self.observador.pg, .02)
+        self.observador.entrada_editor = EntradaPreparo(self.observador.pg)
         self._instalar_atalho_fechar_pendencias()
         self.monitorar_pendencias = False
         self.verificando_pendencia = False
@@ -1684,8 +1687,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.etapa('abrir Fluxo de Trabalho → Pesquisar')
         self.tela_atual = 'abrindo_fluxo'
         self.observador.clicar('obs_fluxo')
-        self.observador.garantir_pesquisar()
+        aba = self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
+        return aba
 
     def validar_menu_remocao_decisao(self, caixa):
         import win32gui
@@ -3438,10 +3442,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.fechar_digitalizacao()
         elif getattr(self,'autos_iniciados',False) and getattr(self,'autos_hwnd',None):
             self.fechar_autos_para_observacao()
-        self.garantir_fluxo()
+        aba = self.garantir_fluxo()
         copia = dict(registro)
         copia['status'] = texto
-        self.observador.processar(copia)
+        self.observador._aba_imediata = aba
+        self.observador._consulta_observacao = True
+        try:
+            self.observador.processar(copia)
+        finally:
+            self.observador._aba_imediata = None
+            self.observador._consulta_observacao = False
         self._acao_gravacao_incerta=None
         self.tela_atual = 'fluxo'
         return 'Observação atualizada com o texto da planilha; nova pesquisa preparada'
