@@ -1304,9 +1304,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 campos_ocr = [(p['left'],p['top'],p['text']) for p in palavras]
                 self.log('Reconferência visual dos campos: esperado '+numero+' | lido '+str(campos_ocr)[:300])
                 divergentes=cnj_digitalizacao.numeros_dos_campos(campos_ocr)-{numero}
+                if any(n[13:]!=numero[13:] for n in divergentes):
+                    raise RuntimeError('Foro divergente na leitura visual: esperado '+numero+'; lido '+str(sorted(divergentes)))
                 if divergentes:
-                    raise RuntimeError('Leitura visual divergente: esperado '+numero+'; lido '+str(sorted(divergentes)))
-                if not cnj_digitalizacao.confere_campos(campos_ocr, numero):
+                    if not self.conferir_raiz_digitalizacao(pagina,numero):
+                        raise cnj_digitalizacao.IdentificacaoInconclusiva('Leitura visual divergente e raiz não confirmada: esperado '+numero+'; lido '+str(sorted(divergentes)))
+                elif not cnj_digitalizacao.confere_campos(campos_ocr, numero):
                     separado=cnj_digitalizacao.confirmar_complemento(
                         captura,palavras,numero,
                         lambda faixa:ler_arvore_com_ocr_windows(faixa,self.verificar,tempo=6))
