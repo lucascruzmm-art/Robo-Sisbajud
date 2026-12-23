@@ -214,16 +214,33 @@ def retornar_autos_apos_liberacao(motor,tempo=6):
     if not pagina or not w.IsWindow(pagina):raise RuntimeError('Página dos autos não disponível após liberar.')
     raiz=w.GetAncestor(pagina,2) or pagina;pid=p.GetWindowThreadProcessId(pagina)[1]
     limite=time.monotonic()+tempo;avisou=False
+    proximo=0.
+    pedidos=0
+    verificacoes=0
+    def registrar():
+        if pedidos:
+            motor.log(f'[Foco] Retorno da liberação com {pedidos} pedidos e {verificacoes} verificações.')
     while True:
         motor.verificar()
+        verificacoes+=1
         if not w.IsWindow(pagina) or not w.IsWindow(raiz):raise RuntimeError('A página dos autos foi fechada durante o retorno da liberação.')
         ativo=w.GetForegroundWindow()
         disponivel=(w.IsWindowVisible(pagina) and w.IsWindowEnabled(pagina) and w.IsWindowEnabled(raiz)
                     and p.GetWindowThreadProcessId(raiz)[1]==pid)
         if disponivel:
             if ativo and (w.GetAncestor(ativo,2) or ativo)==raiz and p.GetWindowThreadProcessId(ativo)[1]==pid:
+                registrar()
                 motor.ativar_autos()
                 return
+            agora=time.monotonic()
+            if agora>=limite:
+                registrar()
+                raise RuntimeError('Os autos não ficaram disponíveis após a liberação; não enviar Alt+L a outro formulário.')
+            if agora<proximo:
+                motor.aguardar(min(.1,limite-agora))
+                continue
+            pedidos+=1
+            proximo=agora+(.3 if pedidos==1 else .6)
             if not avisou:
                 motor.log('Liberação encerrada; devolver foco aos autos conhecidos antes de Limpar, sem repetir a assinatura.')
                 avisou=True
@@ -239,9 +256,11 @@ def retornar_autos_apos_liberacao(motor,tempo=6):
             motor.log(f'[Tempo] Foco da janela principal via {via} em {time.monotonic()-inicio_foco:.3f}s')
             ativo=w.GetForegroundWindow()
             if ativo and (w.GetAncestor(ativo,2) or ativo)==raiz and p.GetWindowThreadProcessId(ativo)[1]==pid:
+                registrar()
                 motor.ativar_autos()
                 return
         if time.monotonic()>=limite:
+            registrar()
             raise RuntimeError('Os autos não ficaram disponíveis após a liberação; não enviar Alt+L a outro formulário.')
         motor.aguardar(.1)
 

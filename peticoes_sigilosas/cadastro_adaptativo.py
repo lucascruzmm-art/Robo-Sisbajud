@@ -8,12 +8,21 @@ def protocolo_ampliado(linhas):
  rotulos=[p for grupo in grupos for p in grupo if normalizar(p['text']).rstrip(':')=='PROTOCOLO']
  if len(rotulos)!=1:return None
  rotulo=rotulos[0]
+ # O OCR pode dividir a mesma linha em grupos diferentes ou incluir Volumes.
+ linhas_visuais=[]
+ partes=sorted((p for grupo in grupos for p in grupo
+                if 6<p['top']-rotulo['top']<=90 and -100<=p['left']-rotulo['left']<=340),
+               key=lambda p:p['top'])
+ for p in partes:
+  if not linhas_visuais or p['top']-linhas_visuais[-1][0]['top']>8:
+   linhas_visuais.append([])
+  linhas_visuais[-1].append(p)
  valores=[]
- for grupo in grupos:
-  partes=[p for p in grupo if 6<p['top']-rotulo['top']<=90
-          and -100<=p['left']-rotulo['left']<=340]
-  if not partes or abs(partes[0]['left']-rotulo['left'])>100:continue
-  texto=normalizar(''.join(p['text'] for p in partes)).replace(' ','')
+ for linha in linhas_visuais:
+  linha.sort(key=lambda p:p['left'])
+  if abs(linha[0]['left']-rotulo['left'])>100:continue
+  texto=normalizar(''.join(p['text'] for p in linha)).replace(' ','')
+  texto=re.sub('[‐‑‒–—−]','-',texto)
   if re.fullmatch(r'[A-Z]{3,6}\.\d{2}\.\d{6,12}-\d{1,2}',texto):valores.append(texto)
  return 'ocr:'+valores[0] if len(valores)==1 else None
 

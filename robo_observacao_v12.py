@@ -649,7 +649,8 @@ class Motor:
 
         while time.monotonic() < limite:
             self.verificar()
-            time.sleep(
+            from tempos_consulta import dormir
+            dormir(
                 min(.1, max(0, limite - time.monotonic()))
             )
 
@@ -1469,6 +1470,8 @@ class Motor:
             _, ponto = self.campo_processo()
             self.preparar_regiao_resultado()
             self.aguardar_grade_limpa()
+            from tempos_consulta import marcar
+            marcar('preparação da pesquisa')
 
             self.verificar()
             preparo = getattr(self, 'entrada_preparo', self.pg)
@@ -1495,9 +1498,11 @@ class Motor:
             self.aguardar(1)
 
             self.verificar_foco_consulta()
+            marcar('preenchimento e foco')
             self.pg.hotkey('alt', 'c')
-
-            if self.aguardar_consulta():
+            confirmado = self.aguardar_consulta()
+            marcar('Alt+C até verificação do resultado')
+            if confirmado:
                 return
 
             if tentativa < MAX_TENTATIVAS_CONSULTA:

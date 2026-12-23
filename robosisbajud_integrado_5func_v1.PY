@@ -1597,6 +1597,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # Toda digitação nestas páginas exige confirmação de campo vazio.
         if getattr(self, 'tela_atual', None) in ('digitalizacao', 'autos'):
             self.limpar_para_proximo()
+            from tempos_consulta import marcar
+            marcar('limpeza e confirmação')
         self._digitando_cnj=getattr(self,'tela_atual',None)=='digitalizacao'
         if ('transicao' not in self.acoes_integradas or 'transicao' in getattr(self,'concluidas',())
                 or 'transicao' in getattr(self,'_falhas_funcoes',set())):
@@ -3385,7 +3387,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             inicio_limpeza=time.monotonic()
             self.limpar_para_proximo()
             inicio_consulta=time.monotonic()
-            self.carregar_processo(registro)
+            from tempos_consulta import medir
+            with medir(self.log,'Reconsulta Digitalização'):
+                self.carregar_processo(registro)
             self.log(f'[Tempo] Primeira limpeza {inicio_consulta-inicio_limpeza:.3f}s | Segunda limpeza e consulta {time.monotonic()-inicio_consulta:.3f}s')
             if pendente:pendente['consulta_enviada']=True
         else:self.log('Mesmo processo já reconsultado após petições; aguardar a árvore sem limpar ou consultar novamente.')

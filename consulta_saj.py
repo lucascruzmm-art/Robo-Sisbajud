@@ -651,7 +651,9 @@ class ConsultaConferida:
         self._processo_consulta=registro['processo']
         inicio = time.monotonic()
         try:
-            return super().consultar_processo(registro)
+            from tempos_consulta import medir
+            with medir(self.log,'Fluxo'):
+                return super().consultar_processo(registro)
         finally:
             self.log(f'[Tempo] Consulta no Fluxo em {time.monotonic()-inicio:.3f}s')
 

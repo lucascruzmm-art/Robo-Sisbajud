@@ -1324,7 +1324,8 @@ class Motor:
 
         while time.monotonic() < limite:
             self.verificar()
-            time.sleep(
+            from tempos_consulta import dormir
+            dormir(
                 min(0.1, max(0, limite - time.monotonic()))
             )
 
@@ -2777,6 +2778,8 @@ class Motor:
     def carregar_processo(self, registro):
         self.etapa('preencher número do processo')
         self.clicar_campo_processo()
+        from tempos_consulta import marcar
+        marcar('localização do campo')
         import espera_juntada as ej
         ponto = getattr(self,'_ponto_juntada',None) if ej.integrado(self) else None
         self.tecla('home', pausa=0 if ponto else 0.5)
@@ -2793,6 +2796,7 @@ class Motor:
         else:
             self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
 
+        marcar('Home e preenchimento')
         self.etapa('carregar processo com Tab')
         self.tecla(
             'tab', pausa=0 if ponto else ESPERA_APOS_BUSCAR_PROCESSO
@@ -2800,6 +2804,7 @@ class Motor:
         if ponto:
             ej.pausa(self,'resposta após Tab',ESPERA_APOS_BUSCAR_PROCESSO,lambda: ej.campo(ponto,'tab'))
 
+        marcar('Tab e resposta inicial')
         self.etapa('verificar pendências')
         if self.localizar(
             'pendencias',
@@ -2817,6 +2822,7 @@ class Motor:
                         'Janela de pendências permaneceu aberta.'
                     )
                 self.aguardar(0.25)
+        marcar('verificação de pendências')
 
     def juntar_pdf(self, registro):
         import pyperclip
