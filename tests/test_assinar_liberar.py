@@ -12,7 +12,7 @@ T='Assinar e Liberar os Documentos nos Autos Digitais';OLD='Liberar os Documento
 def motor(janelas):
  x=object.__new__(m.MotorIntegrado);x.supervisor=NS(leitor=NS(ler=Mock(side_effect=janelas),dispensar=Mock(return_value=True)))
  clock[0]=0.;it=iter(janelas);x.supervisor.leitor.ler.side_effect=lambda:next(it,janelas[-1] if janelas else None);x.autos_disponiveis_apos_liberacao=Mock(return_value=True)
- x.verificar=x.log=x.etapa=x.preparar_foco_arvore=x.clicar=Mock();x.aguardar=lambda t:clock.__setitem__(0,clock[0]+t);x.revalidar_antes_liberacao=Mock();x.selecionar_todas=Mock(return_value=(0,0,100,100));x.pg=NS(hotkey=Mock())
+ x.verificar=x.log=x.etapa=x.preparar_foco_arvore=x.clicar=Mock();x.aguardar=lambda t:clock.__setitem__(0,clock[0]+t);x.selecionar_todas=Mock(return_value=(0,0,100,100));x.pg=NS(hotkey=Mock())
  return x
 w=NS(GetForegroundWindow=lambda:20,IsWindow=lambda h:True,IsWindowVisible=lambda h:True,IsWindowEnabled=lambda h:True,GetWindowText=lambda h:T)
 mods=dict(win32gui=w,win32process=NS(GetWindowThreadProcessId=lambda h:(1,42)))

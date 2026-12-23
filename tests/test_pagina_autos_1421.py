@@ -48,6 +48,6 @@ class Pagina(unittest.TestCase):
   with patch.dict(sys.modules,mods),patch.object(m.time,'monotonic',side_effect=lambda:clock[0]),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=AssertionError('OCR não deve bloquear abertura')):
    x.consultar_fluxo_e_abrir_autos({'processo':'1500018-07.2019.8.26.0090'})
   self.assertTrue(x.autos_iniciados);self.assertFalse(x._exigir_reconferencia);self.assertLess(clock[0],3);x.observador.selecionar_processo.assert_not_called();x.reconhecer_autos_pelo_cabecalho.assert_not_called()
-  x.arrastar_documentos_ate_fim=Mock(return_value=(20,290,230,680));x.localizar_grupo_sigilo=Mock(return_value=None);x.conferir_sigilo_adicional=Mock(return_value=(False,None))
+  x.arrastar_documentos_ate_fim=Mock(return_value=(20,290,230,680));x.localizar_grupo_sigilo=Mock(return_value=None)
   self.assertFalse(x.ha_pecas_sigilosas());self.assertTrue(x.sem_pecas_sigilosas);x.arrastar_documentos_ate_fim.assert_called_once()
 if __name__=='__main__':unittest.main()

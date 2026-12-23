@@ -1,12 +1,12 @@
-name: Publicar Robô Sisbajud 1.4.64
+name: Publicar Robô Sisbajud 1.4.65
 on:
   push:
-    branches: [atualizacao-1-4-64]
+    branches: [atualizacao-1-4-65]
 permissions:
   contents: write
   actions: write
 concurrency:
-  group: publicar-1-4-64
+  group: publicar-1-4-65
   cancel-in-progress: true
 jobs:
   construir-testar-publicar:
@@ -17,7 +17,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-64&per_page=30" | ConvertFrom-Json
+          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-65&per_page=30" | ConvertFrom-Json
           foreach ($run in $runs.workflow_runs) {
             if ($run.id -lt [long]$env:GITHUB_RUN_ID -and $run.status -ne 'completed') {
               gh api --method POST "repos/${{ github.repository }}/actions/runs/$($run.id)/cancel"
@@ -36,8 +36,6 @@ jobs:
       - run: python tests/test_colagem_1462_windows.py
       - run: python -m unittest discover -s tests -p test_digitacao_1463.py -v
       - run: python tests/test_digitacao_1463_windows.py
-      - run: python -m unittest discover -s tests -p test_sigilo_1464.py -v
-      - run: python tests/test_sigilo_1464_windows.py
       - run: python -m unittest discover -s tests -p test_abertura_interface_1458.py -v
       - run: python tests/test_abertura_interface_1458_windows.py
       - run: python -m unittest discover -s tests -p test_confirmacao_lote_1457.py -v
@@ -128,7 +126,7 @@ jobs:
       - run: python instalador/testar_instalacao.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Instalador-Robo-Sisbajud-1.4.64
+          name: Instalador-Robo-Sisbajud-1.4.65
           path: dist/instalador/*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -140,6 +138,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-64" --jq '.object.sha'
+          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-65" --jq '.object.sha'
           if ($head -ne $env:GITHUB_SHA) { throw 'Construção substituída; não publicar.' }
-          gh release create v1.4.64 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.64" --notes-file docs/ALTERACOES_1_4_64.md --latest
+          gh release create v1.4.65 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.65" --notes-file docs/ALTERACOES_1_4_65.md --latest

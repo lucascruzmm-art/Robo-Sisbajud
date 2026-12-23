@@ -48,7 +48,7 @@ x.preparar_tela=x.clicar_campo_processo=x.tecla=Mock()
 x.conferir_pendencia=Mock(return_value=False);x.pendencias_vistas=0
 x.preparar_autos_do_processo=Mock(side_effect=lambda reg:x.carregar_processo(reg))
 x.arrastar_documentos_ate_fim=Mock(return_value=(0,280,228,494))
-x.localizar_grupo_sigilo=Mock(return_value=None);x.conferir_sigilo_adicional=Mock(return_value=(False,None))
+x.localizar_grupo_sigilo=Mock(return_value=None)
 x.preparar_foco_arvore=Mock();x.selecionar_todas=Mock(return_value=None)
 x.retirar_sigilo_peticoes=Mock(side_effect=AssertionError('Não abrir Cadastro sem sigilo'))
 x.tratar_sigilo=Mock(side_effect=AssertionError('Não buscar cadeado sem decisão sigilosa'))

@@ -35,9 +35,9 @@ class Teste(unittest.TestCase):
  def test_nao_fecha_outro_formulario(self):
   self.assertFalse(self.motor(c.Janela(20,42,'Observação')).fechar_liberacao_apos_erro())
  def test_libera_e_so_retorna_apos_espera(self):
-  x=self.motor(None);x.preparar_foco_arvore=Mock();x.revalidar_antes_liberacao=Mock();x.selecionar_todas=Mock(return_value=(0,0,100,100));x.etapa=Mock();x.clicar=Mock();x.pg=NS(hotkey=Mock())
+  x=self.motor(None);x.preparar_foco_arvore=Mock();x.selecionar_todas=Mock(return_value=(0,0,100,100));x.etapa=Mock();x.clicar=Mock();x.pg=NS(hotkey=Mock())
   self.assertIn('Peças liberadas',x.liberar_pecas());x.pg.hotkey.assert_called_once_with('alt','l');x.aguardar.assert_called_once_with(m.principal.ESPERA_APOS_ALT_L)
  def test_formulario_persistente_nao_e_sucesso(self):
-  x=self.motor(c.Janela(20,42,T));x.preparar_foco_arvore=Mock();x.revalidar_antes_liberacao=Mock();x.selecionar_todas=Mock(return_value=(0,0,100,100));x.etapa=Mock();x.clicar=Mock();x.pg=NS(hotkey=Mock())
+  x=self.motor(c.Janela(20,42,T));x.preparar_foco_arvore=Mock();x.selecionar_todas=Mock(return_value=(0,0,100,100));x.etapa=Mock();x.clicar=Mock();x.pg=NS(hotkey=Mock())
   with self.assertRaisesRegex(RuntimeError,'não confirmada'):x.liberar_pecas()
 if __name__=='__main__':unittest.main(verbosity=2)
