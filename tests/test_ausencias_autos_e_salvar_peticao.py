@@ -49,7 +49,7 @@ for acoes in [('peticoes',),('sigilo',),('peticoes','sigilo'),('peticoes','sigil
  try:
   x=t.preparar_pipeline();w=Windows();x.tela_atual='autos';x.autos_hwnd=2;x.autos_iniciados=True
   x.preparar_foco_arvore=Mock();x.arrastar_documentos_ate_fim=Mock(return_value=w.rect[3])
-  x.localizar_grupo_sigilo=Mock(return_value=None)
+  x.localizar_grupo_sigilo=Mock(return_value=None);x.conferir_sigilo_adicional=Mock(return_value=(False,None))
   x.localizar=Mock(return_value=None);x.localizar_rotulo_processo=Mock(return_value=Box(10,130,40,10))
   x.verificar_campo_limpo_visual=Mock(side_effect=[False,True,False,True]);x.saj_disponivel=Mock(return_value=True)
   x.identificar_arvore_superior=Mock(return_value=(3,w.rect[3]));x.pg.click=Mock()

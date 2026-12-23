@@ -35,7 +35,7 @@ estado.update(ativo=1,habilitado=True)
 t=a.Acoes();t.setUp()
 try:
  x=t.preparar_pipeline();x.verificar=Mock();x.aguardar=Mock();x.tela_atual='autos';x.autos_hwnd=2;x.autos_iniciados=True
- x.ha_pecas_sigilosas=Mock(return_value=False);x.preparar_foco_arvore=Mock();x.selecionar_todas=Mock(return_value=(0,0,200,100))
+ x.ha_pecas_sigilosas=Mock(return_value=False);x.preparar_foco_arvore=Mock();x.revalidar_antes_liberacao=Mock();x.selecionar_todas=Mock(return_value=(0,0,200,100))
  x.clicar=Mock(side_effect=lambda *a,**kw:estado.update(ativo=20));x.ativar_autos=Mock()
  x.supervisor.leitor.ler=Mock(side_effect=lambda:c.Janela(20,42,'Assinar e Liberar os Documentos nos Autos Digitais') if estado['ativo']==20 else None)
  def hotkey(*keys):

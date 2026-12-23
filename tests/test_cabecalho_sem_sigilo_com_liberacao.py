@@ -14,10 +14,10 @@ x.tecla=Mock();x.localizar=Mock(return_value=None)
 x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
 x.pg=NS(click=Mock(),hotkey=Mock())
 x.arrastar_documentos_ate_fim=Mock(return_value=(0,280,228,494))
-x.localizar_grupo_sigilo=Mock(return_value=None)
+x.localizar_grupo_sigilo=Mock(return_value=None);x.conferir_sigilo_adicional=Mock(return_value=(False,None))
 x.retirar_sigilo_peticoes=Mock(side_effect=AssertionError('Sem grupo não abrir Cadastro'))
 x.tratar_sigilo=Mock(side_effect=AssertionError('Sem grupo não buscar cadeado'))
-x.selecionar_todas=Mock(return_value=(0,510,250,100))
+x.revalidar_antes_liberacao=Mock();x.selecionar_todas=Mock(return_value=(0,510,250,100))
 x.clicar=Mock();x.limpar_para_proximo=Mock();x.preparar_foco_arvore=Mock() # Foco físico exercitado em teste próprio.
 estado={'foro':'8.26.0090','ativo':1,'encoberto':False,'titulo':'Visualização de Autos'}
 pais={4:7,5:7,6:7,7:3,8:3,3:2,2:1,1:0,99:0}

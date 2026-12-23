@@ -1935,6 +1935,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.localizar('caixa_marcada',tempo=5,regiao=(rx,ry,min(caixa.width+8,largura-rx),min(caixa.height+8,altura-ry)))
         return (x,max(0,titulo.top),min(450,largura-x),min(190,altura-max(0,titulo.top)))
 
+    def revalidar_antes_liberacao(self):
+        import conferencia_sigilo
+        prova=getattr(self,'_prova_sem_sigilo',None)
+        self._prova_sem_sigilo=None
+        self.verificar()
+        if not conferencia_sigilo.revalidar(self,prova):
+            raise BloqueioLiberacao('Liberação bloqueada: árvore alterada ou ausência de sigilo sem confirmação atual.')
+
     def liberar_pecas(self):
         if not getattr(self,'sem_pecas_sigilosas',False):
             self.preparar_foco_arvore()
@@ -1945,6 +1953,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if regiao is None:
             return 'sem peças ag. liberação'
 
+        self.revalidar_antes_liberacao()
         self.etapa('clicar no botão de liberação')
         self.clicar('liberar', pausa=1, regiao=regiao)
 
@@ -2017,7 +2026,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.etapa('localizar a decisão sigilosa e confirmar o cadeado ativo')
         painel = self.arrastar_documentos_ate_fim()
         regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
-        grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
+        grupo = self.localizar_grupo_decisao(regiao,tempo=0)
         if grupo is None or self.confirmar_grupo_sem_decisao(grupo):
             self.decisao_pendente = False
             self.log('Sem decisão no grupo Peças sigilosas.')
@@ -2027,7 +2036,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # Right expande sem alternar um grupo já aberto.
         self.pg.click(int(grupo.left+grupo.width//2),int(grupo.top+grupo.height//2))
         self.tecla('right',pausa=.25)
-        grupo = self.localizar_grupo_sigilo(regiao,tempo=2)
+        grupo = self.localizar_grupo_decisao(regiao,tempo=2)
         contexto = self.contexto_decisao_sigilo(grupo,painel,tempo=2)
         if contexto is None:
             faixa = self.faixa_primeira_decisao(grupo,painel)
@@ -3393,18 +3402,51 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(min(.25, max(0, limite - time.monotonic())))
         raise RuntimeError('A árvore não ficou disponível após F5. A etapa da decisão não foi iniciada; retiradas salvas foram mantidas.')
 
+    def conferir_sigilo_adicional(self,regiao):
+        import conferencia_sigilo
+        for tentativa in range(1,4):
+            self.verificar()
+            try:
+                estado,caixa=conferencia_sigilo.conferir(
+                    self,regiao,ler_arvore_com_ocr_windows,(principal.ParadaSolicitada,continuidade.FalhaEtapa))
+            except (principal.ParadaSolicitada,continuidade.FalhaEtapa):
+                raise
+            except (RuntimeError,OSError,ValueError) as exc:
+                self.log('Conferência de sigilo indisponível: '+str(exc)[:150])
+                estado,caixa=None,None
+            if estado is not None:
+                return estado,caixa
+            self.log(f'Sigilo inconclusivo na árvore superior, tentativa {tentativa}/3.')
+            if tentativa<3:self.aguardar(.4)
+        raise BloqueioLiberacao('Não foi possível confirmar ausência de sigilo na árvore completa. Revisão necessária.')
+
+    def localizar_grupo_decisao(self,regiao,tempo):
+        grupo=self.localizar_grupo_sigilo(regiao,tempo=tempo,opcional=True)
+        if grupo is not None:return grupo
+        estado,caixa=self.conferir_sigilo_adicional(regiao)
+        if estado is False and not tempo:return None
+        if estado is not True or caixa is None or not self.saj_disponivel(caixa):
+            raise BloqueioLiberacao('Grupo sem posição confirmada para conferir a decisão.')
+        return caixa
+
     def ha_pecas_sigilosas(self):
+        self._prova_sem_sigilo=None
+        self.sem_pecas_sigilosas=False
         self.etapa('conferir se o grupo Peças sigilosas existe no processo')
         painel = self.arrastar_documentos_ate_fim()
         regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
         grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
         if grupo is None:
-            self.sem_pecas_sigilosas=True
-            self.log('Grupo Peças sigilosas ausente no fim da árvore. Dispensar Cadastro e cadeado; seguir para a próxima ação.')
-            return False
-        if not self.saj_disponivel(grupo):
-            raise RuntimeError('Peças sigilosas foi localizado, mas os autos não estão disponíveis; não foi declarada ausência de sigilo.')
-        self.log('Grupo Peças sigilosas presente. Manter sequência aprovada Cadastro → F5 → decisão.')
+            estado,_=self.conferir_sigilo_adicional(regiao)
+            if estado is False:
+                self.sem_pecas_sigilosas=True
+                self.log('Ausência de sigilo confirmada na árvore superior do processo.')
+                return False
+            if estado is not True:
+                raise BloqueioLiberacao('Conferência de sigilo inconclusiva.')
+        elif not self.saj_disponivel(grupo):
+            raise RuntimeError('Peças sigilosas localizado em área encoberta.')
+        self.log('Grupo Peças sigilosas presente. Executar somente as ações selecionadas.')
         return True
 
     def retirar_sigilo_peticoes(self, registro):
@@ -3551,6 +3593,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # Resultado anterior é apresentação; só checkpoints confirmados autorizam retomada.
         registro['_resultados_funcoes']={}
         self.sem_pecas_sigilosas = False
+        self._prova_sem_sigilo=None
         self._liberacao_concluida_aguarda_limpeza=False
         self.decisao_pendente = False
         self.grupo_apos_peticoes = None

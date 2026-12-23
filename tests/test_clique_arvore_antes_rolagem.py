@@ -13,10 +13,10 @@ for barra in (False,True):
         estado={'azul':azul,'fim':False};passos=[]
         x=object.__new__(m.MotorIntegrado);x.autos_hwnd=3;x.tela_atual='autos';x.fase='teste'
         x.verificar=x.log=x.etapa=x.aguardar=x.preparar_tela=x.preparar_autos_do_processo=Mock()
-        x.localizar_grupo_sigilo=Mock(return_value=None)
+        x.localizar_grupo_sigilo=Mock(return_value=None);x.conferir_sigilo_adicional=Mock(return_value=(False,None))
         x.retirar_sigilo_peticoes=Mock(side_effect=AssertionError('Sem sigilo: Cadastro dispensado'))
         x.tratar_sigilo=Mock(side_effect=AssertionError('Sem sigilo: cadeado dispensado'))
-        x.selecionar_todas=Mock(return_value=(0,510,250,100));x.clicar=Mock();x.limpar_para_proximo=Mock()
+        x.revalidar_antes_liberacao=Mock();x.selecionar_todas=Mock(return_value=(0,510,250,100));x.clicar=Mock();x.limpar_para_proximo=Mock()
         def clicar(*p):
             assert all(type(v) is int for v in p),p
             assert p[0] in (110,219),p # Texto da primeira linha ou polegar da barra superior.
