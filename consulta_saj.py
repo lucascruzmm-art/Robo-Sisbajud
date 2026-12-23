@@ -245,6 +245,10 @@ class LeitorConsultaWindows:
             self.motor.verificar()
             if not w.IsWindowVisible(h):
                 return
+            l, t, r, b = w.GetWindowRect(h)
+            caixa = Box(l, t, r-l, b-t)
+            if r <= l or b <= t or not dentro(caixa, area):
+                return
             classe = normalizar(w.GetClassName(h))
             # Campos de entrada não comprovam o resultado da consulta.
             if any(t in classe for t in ('EDIT', 'MEMO', 'COMBO')):
@@ -254,9 +258,7 @@ class LeitorConsultaWindows:
             texto = w.GetWindowText(h).strip()
             if not texto:
                 return
-            l, t, r, b = w.GetWindowRect(h)
-            caixa = Box(l, t, r-l, b-t)
-            if r > l and b > t and dentro(caixa, area) and self.visivel(caixa, janela, h):
+            if self.visivel(caixa, janela, h):
                 alvos.append(Alvo(int(h), texto, classe, caixa))
         w.EnumChildWindows(hwnd, ler, None)
         return alvos

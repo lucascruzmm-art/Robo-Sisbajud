@@ -80,7 +80,7 @@ class ParadaSolicitada(RuntimeError):
 
 
 def carregar_referencia(chave):
-    from PIL import Image
+    from referencias_locais import abrir
 
     caminho = IMAGENS / (chave + '.png')
 
@@ -91,7 +91,7 @@ def carregar_referencia(chave):
             + ' [' + caminho.name + ']'
         )
 
-    with Image.open(caminho) as imagem:
+    with abrir(caminho) as imagem:
         imagem.load()
 
         if imagem.format != 'PNG' or min(imagem.size) < 7:

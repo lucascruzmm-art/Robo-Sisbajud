@@ -824,7 +824,19 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         self._salvamento_confirmado=False
         self._ultima_peticao_do_cadastro=numero==len(getattr(self,'itens_nativos',()))
         self.integrador.etapa('conferir petição ' + str(numero) + ' no cadastro do processo')
-        return super().processar_item(numero, identidade)
+        inicio = time.monotonic()
+        self._tempo_protocolo = 0.0
+        try:
+            return super().processar_item(numero, identidade)
+        finally:
+            self.log(f'[Tempo] Petição {numero} em {time.monotonic()-inicio:.3f}s, incluindo {self._tempo_protocolo:.3f}s de leitura do protocolo.')
+
+    def protocolo(self, captura=None):
+        inicio = time.monotonic()
+        try:
+            return super().protocolo(captura)
+        finally:
+            self._tempo_protocolo = getattr(self, '_tempo_protocolo', 0.0) + time.monotonic() - inicio
 
     def fechar_pendencias_cadastro(self):
         import win32gui
@@ -2896,6 +2908,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 or win32gui.GetAncestor(ativo, 2) != win32gui.GetAncestor(hwnd, 2)):
             raise RuntimeError('A página dos autos está encoberta por outra janela ou programa; nenhum clique foi enviado.')
         pai = win32gui.GetParent(hwnd)
+        if getattr(self, '_liberacao_concluida_aguarda_limpeza', False):
+            import espera_juntada as ej
+            if ej.autos_em_foco(hwnd, pai):
+                self.log('Retorno da liberação com foco já confirmado nos autos.')
+                return hwnd
         if pai and 'MDICLIENT' in win32gui.GetClassName(pai).upper():
             win32gui.SendMessage(pai, 0x0222, hwnd, 0)  # WM_MDIACTIVATE, sem nova consulta.
         win32gui.BringWindowToTop(hwnd)

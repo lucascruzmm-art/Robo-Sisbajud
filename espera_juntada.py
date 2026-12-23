@@ -97,3 +97,32 @@ def foco_mdi(pagina,pai):
                     and raiz==w.GetForegroundWindow())
     except (OSError,AttributeError,TypeError,IndexError):
         return False
+
+
+def autos_em_foco(hwnd, pai):
+    """Só dispensa reativação quando os autos já recebem comandos."""
+    import win32gui as w
+    try:
+        raiz = w.GetAncestor(hwnd, 2)
+        if not raiz or not w.IsWindowEnabled(raiz) or not foco_mdi(hwnd, pai):
+            return False
+        x, y, direita, baixo = w.GetWindowRect(hwnd)
+        ponto = (x + min(200, (direita-x)//2), y+12)
+        if baixo <= y+12 or direita <= x or w.WindowFromPoint(ponto) != hwnd:
+            return False
+        import win32process
+        import ctypes
+        from ctypes import wintypes
+        class Info(ctypes.Structure):
+            _fields_ = [('cbSize', wintypes.DWORD), ('flags', wintypes.DWORD),
+                        ('active', wintypes.HWND), ('focus', wintypes.HWND),
+                        ('resto', wintypes.HWND * 4), ('rect', wintypes.RECT)]
+        info = Info()
+        info.cbSize = ctypes.sizeof(info)
+        thread = win32process.GetWindowThreadProcessId(hwnd)[0]
+        return bool(thread and ctypes.windll.user32.GetGUIThreadInfo(thread, ctypes.byref(info))
+                    and info.active == raiz and info.flags == 0
+                    and (info.focus == hwnd or (info.focus and w.IsChild(hwnd, info.focus)))
+                    and w.GetForegroundWindow() == raiz)
+    except Exception:
+        return False

@@ -1,14 +1,22 @@
 """Leitura do Cadastro por controles nativos, inclusive rodapé fora da tela."""
 import re,time,unicodedata
+from functools import lru_cache
 
 def normalizar(s):
+ if isinstance(s,str) and s.isascii():return ' '.join(s.replace('&','').upper().split())
  return ' '.join(''.join(c for c in unicodedata.normalize('NFD',str(s)) if not unicodedata.combining(c)).replace('&','').upper().split())
 
-def mensagem(h,msg,wparam=0,lparam=0):
+@lru_cache(maxsize=1)
+def _envio():
  import ctypes
  from ctypes import wintypes
  f=ctypes.WinDLL('user32',use_last_error=True).SendMessageTimeoutW
  f.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM,wintypes.UINT,wintypes.UINT,ctypes.POINTER(ctypes.c_size_t)];f.restype=wintypes.LPARAM
+ return f
+
+def mensagem(h,msg,wparam=0,lparam=0):
+ import ctypes
+ f=_envio()
  resultado=ctypes.c_size_t()
  return resultado.value if f(h,msg,wparam,lparam,2,250,ctypes.byref(resultado)) else None
 

@@ -352,13 +352,13 @@ def normalizar_regiao(regiao, tamanho=None):
 
 
 def carregar_referencia(chave):
-    from PIL import Image
+    from referencias_locais import abrir
 
     caminho = IMAGENS / (chave + '.png')
     if not caminho.is_file():
         raise ValueError('Imagem não encontrada: ' + caminho.name)
 
-    with Image.open(caminho) as imagem:
+    with abrir(caminho) as imagem:
         imagem.load()
 
         if imagem.format != 'PNG' or min(imagem.size) < 7:
