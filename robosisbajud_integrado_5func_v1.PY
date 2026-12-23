@@ -260,6 +260,8 @@ class ObservadorIntegrado(editor_observacao.EditorConferido, consulta_fluxo.Cons
     api_consulta = observacao
 
     def clicar(self,chave,regiao=None,pausa=1):
+        import fluxo_observacao
+        pausa=fluxo_observacao.pausa(self,chave,pausa)
         if chave not in ('obs_salvar','obs_fechar'):
             return super().clicar(chave,regiao=regiao,pausa=pausa)
         import atalhos_saj as atalhos
@@ -1610,7 +1612,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         juntada_pendente.impedir_navegacao(self)
         if (getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
                 and getattr(self,'autos_hwnd',None)):
+            inicio_retorno=time.monotonic()
             navegacao.retornar_autos_apos_liberacao(self)
+            self.log(f'[Tempo] Retomar foco antes de fechar a Digitalização: {time.monotonic()-inicio_retorno:.3f}s')
         import atalhos_saj as atalhos
         import win32gui as w
         inicio_busca=time.monotonic()
@@ -1688,7 +1692,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
             return
         self.etapa('abrir Fluxo de Trabalho → Pesquisar')
         self.tela_atual = 'abrindo_fluxo'
-        self.observador.clicar('obs_fluxo')
+        if getattr(self,'_abrindo_para_observacao',False):
+            self.observador.clicar('obs_fluxo',pausa=.3)
+        else:
+            self.observador.clicar('obs_fluxo')
         aba = self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
         return aba
@@ -3448,7 +3455,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.fechar_digitalizacao()
         elif getattr(self,'autos_iniciados',False) and getattr(self,'autos_hwnd',None):
             self.fechar_autos_para_observacao()
-        aba = self.garantir_fluxo()
+        self._abrindo_para_observacao=True
+        try:
+            aba = self.garantir_fluxo()
+        finally:
+            self._abrindo_para_observacao=False
         copia = dict(registro)
         copia['status'] = texto
         self.observador._aba_imediata = aba

@@ -357,8 +357,10 @@ class ConsultaConferida:
             self.conferir_caixa_da_linha(caixa)
             self.log('Seleção: Espaço '+str(tentativa)+'/2; conferir se a caixa ficou marcada.')
             self.pg.press('space')
-            self.aguardar(.25)
-            if self.aguardar_caixa_marcada(caixa,tempo=.75):
+            rapido=getattr(self,'_consulta_observacao',False) is True
+            self.aguardar(.1 if rapido else .25)
+            # Antecipar a primeira leitura, sem adiantar o segundo Espaço.
+            if self.aguardar_caixa_marcada(caixa,tempo=.90 if rapido else .75):
                 self.log('Caixa marcada e conferida após '+str(tentativa)+' Espaço(s).')
                 return
             atual,estado,_ = self.caixa_resultado_visivel()

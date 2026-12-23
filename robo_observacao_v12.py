@@ -1435,7 +1435,7 @@ class Motor:
                 aviso = time.monotonic() + 3
             restante = limite - time.monotonic()
             if restante > 0:
-                self.aguardar(min(INTERVALO_VERIFICACAO, restante))
+                self.aguardar(min(.12 if getattr(self,'_consulta_observacao',False) is True and estavel==0 else INTERVALO_VERIFICACAO, restante))
         return False
 
     def consultar_processo(self, registro):
