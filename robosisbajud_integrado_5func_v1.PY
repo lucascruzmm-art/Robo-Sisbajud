@@ -1272,7 +1272,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 rotulo=None
             if rotulo is None:
                 if not self.conferir_raiz_digitalizacao(pagina,numero):
-                    raise RuntimeError('Campos indisponíveis e raiz do processo não confirmada na Digitalização.')
+                    raise cnj_digitalizacao.IdentificacaoInconclusiva('Campos indisponíveis e raiz do processo não confirmada na Digitalização.')
                 self._exigir_reconferencia=False
                 self.log('Processo reconfirmado pela raiz da Digitalização: '+registro['processo'])
                 return
@@ -1290,8 +1290,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if not cnj_digitalizacao.confere_campos(campos, numero):
                 regiao = observacao.normalizar_regiao((max(0,rotulo.left-4),max(0,rotulo.top),640,85),self.pg.size())
                 self.verificar()
+                captura=self.pg.screenshot(region=regiao)
                 try:
-                    linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar,tempo=6)
+                    linhas = ler_arvore_com_ocr_windows(captura,self.verificar,tempo=6)
                 except principal.ParadaSolicitada:
                     raise
                 except RuntimeError as exc:
@@ -1303,11 +1304,17 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 campos_ocr = [(p['left'],p['top'],p['text']) for p in palavras]
                 self.log('Reconferência visual dos campos: esperado '+numero+' | lido '+str(campos_ocr)[:300])
                 divergentes=cnj_digitalizacao.numeros_dos_campos(campos_ocr)-{numero}
+                if divergentes:
+                    raise RuntimeError('Leitura visual divergente: esperado '+numero+'; lido '+str(sorted(divergentes)))
                 if not cnj_digitalizacao.confere_campos(campos_ocr, numero):
-                    if not self.conferir_raiz_digitalizacao(pagina,numero):
-                        if divergentes:
-                            raise RuntimeError('Leitura visual divergente e raiz não confirmada: esperado '+numero+'; lido '+str(sorted(divergentes)))
-                        raise RuntimeError('O número do processo não foi reconfirmado nos campos nem na raiz da Digitalização.')
+                    separado=cnj_digitalizacao.confirmar_complemento(
+                        captura,palavras,numero,
+                        lambda faixa:ler_arvore_com_ocr_windows(faixa,self.verificar,tempo=6))
+                    if separado:
+                        navegacao.conferir_pagina(self,pagina)
+                        self.log('13 dígitos conferidos e complemento 8.26.0090 confirmado separadamente.')
+                    elif not self.conferir_raiz_digitalizacao(pagina,numero):
+                        raise cnj_digitalizacao.IdentificacaoInconclusiva('O número do processo não foi reconfirmado nos campos nem na raiz da Digitalização.')
         self._exigir_reconferencia = False
         self.log(('Página e árvore disponíveis após recuperação: ' if autos else 'Processo reconfirmado após recuperação: ') + registro['processo'])
 
@@ -1367,6 +1374,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.pg.press('enter')
             self.log('Código ' + codigo + ' colado; Enter enviado. Aguardando o importador do SAJ.')
             inicio = time.monotonic()
+            self.aguardar(1)
         finally:
             pyperclip.copy(anterior)
         self.aguardar_importador_pdf(pid_saj)
@@ -1376,13 +1384,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
         import win32gui
         import win32process
         self.etapa('aguardar o importador de arquivo do SAJ')
-        limite = time.monotonic() + 16
+        limite = time.monotonic() + 15
         while True:
             self.verificar()
             ativo = win32gui.GetForegroundWindow()
             if ativo and win32process.GetWindowThreadProcessId(ativo)[1] == pid_saj:
                 titulo = principal.normalizar(win32gui.GetWindowText(ativo))
                 if titulo == 'IMPORTAR ARQUIVO' and win32gui.IsWindowEnabled(ativo):
+                    self._importador_identificado=(ativo,pid_saj)
                     return
                 if titulo in ('ABRIR', 'OPEN'):
                     raise RuntimeError('Abriu uma janela Abrir em vez do importador de arquivo esperado do SAJ. Nenhum nome de PDF foi enviado. Confira o tipo de documento na tela.')
@@ -1401,11 +1410,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._juntada_pendente=dict(pagina=pagina,processo=registro['processo'],pdf=registro['pdf'],importado=False,salvar_enviado=False)
         self._juntada_iniciada=True
         self.clicar('importar', pausa=.5)
+        self._importador_identificado=None
         self.preencher_codigo_documento(codigo)
         self.etapa('importar o PDF correspondente')
         import importador_resiliente
         try:
-            principal.importar_pdf(registro['pdf'], self.verificar, self.aguardar, self.log)
+            opcoes = {'identificado':self._importador_identificado} if self._importador_identificado else {}
+            principal.importar_pdf(registro['pdf'], self.verificar, self.aguardar, self.log, **opcoes)
         except importador_resiliente.ImportacaoNaoEnviada as exc:
             self._importador_sem_envio=(exc.hwnd,exc.pid)
             self._juntada_pendente=None
@@ -3574,6 +3585,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
         def rodar(acao, funcao):
             if acao not in acoes:return
+            if (acao in DIGITAIS and acao not in self.concluidas
+                    and contexto.get('falhas_cnj',0)>=3):
+                detalhe=principal.NOMES_ACOES[acao]+': três tentativas de identificação do mesmo processo esgotadas.'
+                self.falhas_acoes.append(detalhe)
+                self._falhas_funcoes.add(acao)
+                self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
+                self.log(detalhe)
+                return False
             # A incerteza anterior continua registrada no checkpoint. Só a
             # navegação é liberada para outra função, nunca o reenvio anterior.
             incerta=getattr(self,'_acao_gravacao_incerta',None)
@@ -3618,7 +3637,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     if recuperando:falhas_recuperacao+=1
                     parcial=(acao=='juntada' and getattr(self,'_juntada_iniciada',False))
                     incerta=getattr(self,'_acao_gravacao_incerta',None)==acao or parcial
-                    if falhas_recuperacao<2 and tentativa<3 and not incerta and not isinstance(exc,BloqueioLiberacao):
+                    if isinstance(exc,cnj_digitalizacao.IdentificacaoInconclusiva):
+                        contexto['falhas_cnj']=contexto.get('falhas_cnj',0)+1
+                    if contexto.get('falhas_cnj',0)<3 and falhas_recuperacao<2 and tentativa<3 and not incerta and not isinstance(exc,BloqueioLiberacao):
                         self.log(principal.NOMES_ACOES[acao]+': tentativa '+str(tentativa)+'/3 não concluída: '+str(exc)+'. Recuperar o MESMO processo e preservar outras funções concluídas.')
                         if hasattr(self,'supervisor'):self.supervisor.registrar(None,'retentativa',principal.NOMES_ACOES[acao]+': '+str(exc))
                         continue

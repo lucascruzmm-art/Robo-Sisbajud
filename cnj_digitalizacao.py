@@ -49,3 +49,37 @@ def numeros_dos_campos(campos):
                 if len(juntos) >= 20:
                     break
     return numeros
+
+
+class IdentificacaoInconclusiva(RuntimeError):
+    """As funções documentais compartilham o limite por processo."""
+
+
+def confirmar_complemento(imagem, palavras, numero, ler):
+    """Lê o campo cinza ao lado dos 13 dígitos na mesma captura."""
+    if len(numero)!=20 or numero[13:]!='8260090':
+        return False
+    prefixos=[p for p in palavras if p['left']<40 and p['top']<55
+              and re.fullmatch(r'[0-9.\s-]+',str(p['text']))
+              and re.sub(r'\D','',str(p['text']))==numero[:13]]
+    if len(prefixos)!=1:
+        return False
+    p=prefixos[0]
+    largura=p.get('width',0)
+    altura=p.get('height',0)
+    if largura<50 or altura<5:
+        return False
+    x=int(p['left']+largura)
+    y=int(p['top'])
+    # Exclui o número principal e o campo de incidente seguinte.
+    faixa=imagem.crop((x,max(0,y-3),x+round(largura*.71),y+int(altura)+4))
+    from PIL import ImageOps
+    faixa=ImageOps.autocontrast(faixa.convert('L')).resize((faixa.width*4,faixa.height*4))
+    linhas=ler(faixa)
+    textos=[str(l['text']).strip() for l in linhas if str(l['text']).strip()]
+    if len(textos)!=1 or not re.fullmatch(r'[0-9.\s]+',textos[0]):
+        return False
+    foro=re.sub(r'\D','',textos[0])
+    if len(foro)==7 and foro!=numero[13:]:
+        raise RuntimeError('Complemento divergente na Digitalização: '+foro)
+    return foro==numero[13:]

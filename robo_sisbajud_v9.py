@@ -777,7 +777,56 @@ def gravar_historico(
         ])
 
 
-def importar_pdf(caminho, verificar, aguardar, registrar):
+class CampoIndisponivel(RuntimeError):
+    pass
+
+
+def _preparar_pdf(janela,arquivo,verificar,aguardar,registrar,antes_abrir=None):
+    candidatos = {}
+
+    for controle in janela.descendants():
+        if controle.class_name() != 'Edit':
+            continue
+
+        corresponde = controle.control_id() in (1148, 1152)
+        ancestral = controle.parent()
+
+        for _ in range(4):
+            if ancestral is None or ancestral.handle == janela.handle:
+                break
+            if ancestral.control_id() == 1148:
+                corresponde = True
+                break
+            ancestral = ancestral.parent()
+
+        if (
+            corresponde
+            and controle.is_visible()
+            and controle.is_enabled()
+        ):
+            candidatos[controle.handle] = controle
+
+    if len(candidatos) != 1:
+        raise CampoIndisponivel(
+            'Campo Nome não identificado com segurança. '
+            'Enter não enviado.'
+        )
+
+    campo = next(iter(candidatos.values()))
+
+    verificar()
+    janela.set_focus()
+    from espera_juntada import esperar
+    campo.click_input()
+    esperar('foco Nome',1,lambda: campo.has_focus(),verificar,aguardar,registrar)
+
+    verificar()
+    campo.set_edit_text(arquivo.name)
+    esperar('nome do PDF',1,lambda: campo.window_text()==arquivo.name,verificar,aguardar,registrar)
+
+    from importador_resiliente import confirmar
+    confirmar(janela,campo,arquivo.name,verificar,aguardar,registrar,antes_abrir)
+def importar_pdf(caminho, verificar, aguardar, registrar, identificado=None):
     from pywinauto import Desktop
 
     arquivo = Path(caminho)
@@ -785,6 +834,18 @@ def importar_pdf(caminho, verificar, aguardar, registrar):
         raise RuntimeError('PDF não está mais disponível.')
 
     desktop = Desktop(backend='win32')
+    if identificado:
+        from importador_resiliente import recuperar_abertura
+        def preparar(janela,marcar):
+            _preparar_pdf(janela,arquivo,verificar,aguardar,registrar,marcar)
+        janela=recuperar_abertura(desktop,identificado,preparar,verificar,aguardar,registrar,CampoIndisponivel)
+    else:
+        janela=_buscar_importador(desktop,verificar,aguardar)
+        _preparar_pdf(janela,arquivo,verificar,aguardar,registrar)
+    _aguardar_fechamento_pdf(janela,verificar,aguardar,registrar)
+
+
+def _buscar_importador(desktop,verificar,aguardar):
     janela = None
     limite = time.monotonic() + 20
 
@@ -816,50 +877,10 @@ def importar_pdf(caminho, verificar, aguardar, registrar):
             'Janela Importar arquivo ausente ou bloqueada.'
         )
 
-    candidatos = {}
+    return janela
 
-    for controle in janela.descendants():
-        if controle.class_name() != 'Edit':
-            continue
 
-        corresponde = controle.control_id() in (1148, 1152)
-        ancestral = controle.parent()
-
-        for _ in range(4):
-            if ancestral is None or ancestral.handle == janela.handle:
-                break
-            if ancestral.control_id() == 1148:
-                corresponde = True
-                break
-            ancestral = ancestral.parent()
-
-        if (
-            corresponde
-            and controle.is_visible()
-            and controle.is_enabled()
-        ):
-            candidatos[controle.handle] = controle
-
-    if len(candidatos) != 1:
-        raise RuntimeError(
-            'Campo Nome não identificado com segurança. '
-            'Enter não enviado.'
-        )
-
-    campo = next(iter(candidatos.values()))
-
-    verificar()
-    janela.set_focus()
-    from espera_juntada import esperar
-    campo.click_input()
-    esperar('foco Nome',1,lambda: campo.has_focus(),verificar,aguardar,registrar)
-
-    verificar()
-    campo.set_edit_text(arquivo.name)
-    esperar('nome do PDF',1,lambda: campo.window_text()==arquivo.name,verificar,aguardar,registrar)
-
-    from importador_resiliente import confirmar
-    confirmar(janela,campo,arquivo.name,verificar,aguardar,registrar)
+def _aguardar_fechamento_pdf(janela,verificar,aguardar,registrar):
     inicio_fechamento = time.monotonic()
     limite = inicio_fechamento + 16
     while time.monotonic() < limite:

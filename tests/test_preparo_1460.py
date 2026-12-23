@@ -24,12 +24,13 @@ class Preparo(unittest.TestCase):
   self.assertEqual(x.aguardar.call_args_list,[call(.25),call(.25),call(1)])
  def test_codigo(self):
   x=object.__new__(m.MotorIntegrado);x.pg=self.pg
-  x.conferir_foco_codigo=x.log=x.etapa=x.aguardar_importador_pdf=Mock()
+  x.aguardar=Mock();x.conferir_foco_codigo=x.log=x.etapa=x.aguardar_importador_pdf=Mock()
   x.localizar_unico=Mock(return_value=NS(left=0,top=0,width=60,height=15))
   proc=Mock();proc.GetWindowThreadProcessId.return_value=(1,2)
   with patch.dict(sys.modules,{'pyperclip':Mock(),'win32process':proc}),patch.object(m.observacao,'janela_saj_no_ponto',return_value=NS(handle=42)),patch('espera_juntada.pausa'):
    x.preencher_codigo_documento('938')
   self.conferir()
+  x.aguardar.assert_called_once_with(1)
   self.raw.hotkey.assert_called_once_with('ctrl','v')
   self.raw.press.assert_called_with('enter')
  def test_protecao(self):

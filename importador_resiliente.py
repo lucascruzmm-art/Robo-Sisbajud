@@ -19,7 +19,7 @@ def dialogo_ativo(hwnd):
     sobre=w.WindowFromPoint((int((e+d)//2),int((t+b)//2)))
     return bool(sobre and (sobre==hwnd or w.IsChild(hwnd,sobre)))
 
-def confirmar(janela,campo,nome,verificar,aguardar,registrar):
+def confirmar(janela,campo,nome,verificar,aguardar,registrar,antes_abrir=None):
     import win32gui as w
     import win32process as p
     h=int(janela.handle);pid=p.GetWindowThreadProcessId(h)[1]
@@ -50,9 +50,11 @@ def confirmar(janela,campo,nome,verificar,aguardar,registrar):
             registrar('PDF conferido: '+nome)
             if botoes:
                 registrar('Importador: confirmar pelo botão Abrir, sem exigir foco no campo Nome.')
+                if antes_abrir:antes_abrir()
                 botoes[0].click_input()
                 return 'botao'
             registrar('Importador: botão Abrir não localizado; confirmar por Alt+A no importador conferido.')
+            if antes_abrir:antes_abrir()
             janela.type_keys('%a',set_foreground=False)
             return 'atalho'
         registrar('Importador: conferir janela e nome novamente — tentativa '+str(tentativa)+'/3; abertura ainda não enviada.')
@@ -77,3 +79,49 @@ def cancelar_sem_envio(motor,hwnd,pid,tempo=3):
         if time.monotonic()>=limite:raise RuntimeError('Importador não fechou após cancelar; navegação permanece bloqueada.')
         motor.aguardar(.1)
     motor.log('Importador cancelado e fechamento confirmado antes de recuperar o mesmo processo; abertura do PDF não havia sido enviada.')
+
+
+def recuperar_abertura(desktop, identificado, preparar, verificar, aguardar, registrar, campo_indisponivel):
+    """Reconstrói os controles somente antes do primeiro comando Abrir."""
+    import win32gui as w
+    import win32process as p
+    h,pid=identificado
+    iniciado=False
+
+    def marcar():
+        nonlocal iniciado
+        iniciado=True
+
+    for tentativa in range(1,4):
+        verificar()
+        try:
+            ativo=w.GetForegroundWindow()
+            if w.IsWindow(h) and w.IsWindowVisible(h) and dialogo_ativo(h):
+                ativo=h
+            if (not ativo or not w.IsWindow(ativo)
+                    or p.GetWindowThreadProcessId(ativo)[1]!=pid
+                    or w.GetWindowText(ativo).strip().casefold()!='importar arquivo'
+                    or not dialogo_ativo(ativo)):
+                raise campo_indisponivel('Aguardando o importador ativo do mesmo SAJ.')
+            if ativo!=h and w.IsWindow(h) and w.IsWindowVisible(h):
+                raise campo_indisponivel('A janela original ainda está visível.')
+            h=ativo
+            janela=desktop.window(handle=h).wrapper_object()
+            if int(janela.handle)!=h or not dialogo_ativo(h):
+                raise campo_indisponivel('Importador em atualização.')
+            preparar(janela,marcar)
+            return janela
+        except Exception as exc:
+            if iniciado:
+                raise
+            transitorio=(isinstance(exc,(campo_indisponivel,ImportacaoNaoEnviada))
+                         or type(exc).__name__ in ('InvalidWindowHandle','ElementNotFoundError','InvalidElement')
+                         or getattr(exc,'winerror',None)==1400
+                         or 'not a vaild window handle' in str(exc).lower()
+                         or 'not a valid window handle' in str(exc).lower())
+            if not transitorio:
+                raise
+            registrar(f'Importador {tentativa}/3 antes de Abrir: {exc}')
+            if tentativa==3:
+                raise ImportacaoNaoEnviada('Importador indisponível antes de Abrir: '+str(exc),h,pid) from exc
+            aguardar(.5)

@@ -23,7 +23,11 @@ try:
  janela=Desktop(backend='win32').window(handle=h).wrapper_object();campo=Desktop(backend='win32').window(handle=edit).wrapper_object()
  # O foco do campo não participa da decisão de abertura.
  campo.has_focus=Mock(side_effect=AssertionError('Não exigir foco no Edit.'))
- assert i.confirmar(janela,campo,'arquivo.pdf',lambda:None,aguardar,print)=='botao'
+ import os
+ def preparar(atual,marcar):
+  assert atual.handle==h
+  assert i.confirmar(atual,campo,'arquivo.pdf',lambda:None,aguardar,print,marcar)=='botao'
+ i.recuperar_abertura(Desktop(backend='win32'),(h,os.getpid()),preparar,lambda:None,aguardar,print,ValueError)
  aguardar(.2);assert pressionados==['abrir'],pressionados
  w.ShowWindow(abrir,c.SW_HIDE);root.focus_force();aguardar(.1)
  enviar=janela.type_keys;janela.type_keys=Mock(wraps=enviar)
