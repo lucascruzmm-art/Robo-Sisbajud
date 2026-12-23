@@ -24,6 +24,15 @@ class FalhaEtapa(BaseException):
     """
 
 
+class NumeroInexistente(FalhaEtapa):
+    pass
+
+
+def numero_inexistente(texto):
+    msg=' '.join(normalizar(texto).split())
+    return bool(re.search(r'\b(?:NUMERO(?: D[EO] PROCESSO)?|PROCESSO)(?: INFORMADO| DIGITADO)?[ :.-]+(?:INEXISTENTE|NAO EXISTE|NAO ENCONTRADO)\b',msg))
+
+
 @dataclass
 class Botao:
     hwnd: int
@@ -308,6 +317,17 @@ class Supervisor:
                 if janela and janela.pertence_saj and janela.modal and not esperada(
                         janela, getattr(self.motor, 'fase', ''), self.recuperando):
                     tipo = classificar(janela)
+                    if (getattr(self.motor,'_digitando_cnj',False) is True
+                            and normalizar(janela.titulo)=='AVISO' and tipo not in ('sessao','conexao')):
+                        ativos=[b for b in janela.botoes if b.habilitado]
+                        msg=janela.texto.strip()
+                        if not msg:
+                            msg=self.motor.ler_aviso_cnj(janela)
+                        if numero_inexistente(msg) and len(ativos)==1 and normalizar(ativos[0].texto)=='OK':
+                            if self.leitor.dispensar(janela,ativos[0]):
+                                self.registrar(janela,'retentativa','Número inexistente na Digitalização')
+                                raise NumeroInexistente(janela.hwnd)
+                        raise FalhaEtapa('Aviso sem confirmação segura na Digitalização.')
                     self.registrar(janela, tipo, 'Janela inesperada identificada')
                     if tipo == 'sessao':
                         self.motor.pausar_indisponibilidade('Sessão do SAJ encerrada; entre novamente e use Continuar.')

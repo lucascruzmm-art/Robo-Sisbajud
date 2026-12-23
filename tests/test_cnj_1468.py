@@ -1,0 +1,29 @@
+import unittest
+from unittest.mock import Mock
+from test_digitacao_1463 import motor,m
+import cnj_digitalizacao as c
+class Test(unittest.TestCase):
+ def setUp(self):
+  self.x=x=motor(Mock())
+  x.acoes_integradas=('juntada',)
+  x.log=x.aguardar_fim_aviso=Mock()
+  self.r={'processo':'1596830-48.2018.8.26.0090'}
+ def test_outra_unidade(self):
+  self.x.carregar_processo({'processo':'1596830-48.2018.8.26.0001'})
+  self.x.pg.write.assert_called_once_with('15968304820188260001',interval=.05)
+ def test_erro(self):
+  self.x.pg.write.side_effect=[m.continuidade.NumeroInexistente(12),None]
+  self.x.carregar_processo(self.r)
+  self.assertEqual(self.x.limpar_para_proximo.call_count,2)
+  self.x.conferir_processo_recuperado.assert_called_once_with(self.r,autos=False)
+ def test_limite(self):
+  self.x.pg.write.side_effect=m.continuidade.NumeroInexistente(12)
+  with self.assertRaises(m.continuidade.NumeroInexistente):self.x.carregar_processo(self.r)
+  self.assertEqual(self.x.pg.write.call_count,2)
+  self.assertFalse(self.x._digitando_cnj)
+ def test_divergente(self):
+  self.x.conferir_processo_recuperado.side_effect=RuntimeError('divergente')
+  with self.assertRaises(RuntimeError):self.x.carregar_processo(self.r)
+ def test_aviso(self):
+  self.assertTrue(m.continuidade.numero_inexistente('Número do processo inexistente'))
+  self.assertFalse(m.continuidade.numero_inexistente('Deseja salvar?'))

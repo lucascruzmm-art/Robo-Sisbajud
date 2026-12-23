@@ -83,3 +83,7 @@ def confirmar_complemento(imagem, palavras, numero, ler):
     if len(foro)==7 and foro!=numero[13:]:
         raise RuntimeError('Complemento divergente na Digitalização: '+foro)
     return foro==numero[13:]
+
+
+def entrada(numero):
+    return numero[:13] if re.fullmatch(r'[0-9]{13}8260090',numero) else numero

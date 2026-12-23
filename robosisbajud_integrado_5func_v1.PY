@@ -1527,10 +1527,55 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.acao_atual = acao_anterior
             self.verificando_pendencia = False
 
+    def ler_aviso_cnj(self,janela):
+        import win32gui as w
+        if w.GetForegroundWindow()!=janela.hwnd:return ''
+        x,y,d,b=w.GetWindowRect(janela.hwnd)
+        if not (0<=x<d and 0<=y<b and d-x<=1000 and b-y<=700):return ''
+        captura=self.pg.screenshot(region=(x,y,d-x,b-y))
+        linhas=ler_arvore_com_ocr_windows(captura,self.verificar,tempo=4)
+        if w.GetForegroundWindow()!=janela.hwnd:return ''
+        return ' '.join(l['text'] for l in linhas)
+
     def carregar_processo(self, registro):
+        if getattr(self,'tela_atual',None)!='digitalizacao':
+            return self._consultar_numero(registro)
+        numero=principal.digitos(registro['processo'])
+        curto=cnj_digitalizacao.entrada(numero)
+        for tentativa in range(2):
+            try:
+                self._entrada_digital=curto
+                self._consultar_numero(registro)
+                if curto!=numero:
+                    self.conferir_processo_recuperado(registro,autos=False)
+                return
+            except continuidade.NumeroInexistente as exc:
+                self._digitando_cnj=False
+                self.aguardar_fim_aviso(exc.args[0])
+                if tentativa:
+                    self.limpar_para_proximo()
+                    raise
+                self.log('Número inexistente. Limpar e consultar novamente o mesmo processo.')
+            finally:
+                self._entrada_digital=None
+                self._digitando_cnj=False
+
+    def aguardar_fim_aviso(self,h):
+        import win32gui as w
+        limite=time.monotonic()+3
+        while w.IsWindow(h) and w.IsWindowVisible(h):
+            principal.Motor.verificar(self)
+            if time.monotonic()>=limite:raise RuntimeError('Aviso ainda aberto.')
+            time.sleep(.08)
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if not pagina:raise RuntimeError('Digitalização indisponível após aviso.')
+        navegacao.conferir_pagina(self,pagina)
+
+    def _consultar_numero(self, registro):
         # Toda digitação nestas páginas exige confirmação de campo vazio.
         if getattr(self, 'tela_atual', None) in ('digitalizacao', 'autos'):
             self.limpar_para_proximo()
+        self._digitando_cnj=bool(getattr(self,'_entrada_digital',None))
         if ('transicao' not in self.acoes_integradas or 'transicao' in getattr(self,'concluidas',())
                 or 'transicao' in getattr(self,'_falhas_funcoes',set())):
             return super().carregar_processo(registro)
@@ -1538,7 +1583,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.clicar_campo_processo()
         self.tecla('home', pausa=0.5)
         self.verificar()
-        self.pg.write(principal.digitos(registro['processo']), interval=0.05)
+        self.pg.write(getattr(self,'_entrada_digital',None) or principal.digitos(registro['processo']), interval=0.05)
         self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO)
         self.etapa('carregar processo com Tab')
         self.monitorar_pendencias = True
@@ -3615,6 +3660,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
         def rodar(acao, funcao):
             if acao not in acoes:return
+            if contexto.get('numero_inexistente') and acao not in self.concluidas:
+                detalhe='Número inexistente após duas consultas. Etapa não executada.'
+                self._falhas_funcoes.add(acao)
+                self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
+                return False
             if (acao in DIGITAIS and acao not in self.concluidas
                     and contexto.get('falhas_cnj',0)>=3):
                 detalhe=principal.NOMES_ACOES[acao]+': três tentativas de identificação do mesmo processo esgotadas.'
@@ -3662,6 +3712,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
                         self.registrar_resultado_funcao(registro,acao,'Pendente','Pausado pelo mouse; retomar esta função.')
                         raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                    if isinstance(exc,continuidade.NumeroInexistente):
+                        contexto['numero_inexistente']=True
+                        detalhe='Número inexistente após duas consultas. Seguir para o próximo processo.'
+                        self.falhas_acoes.append(detalhe)
+                        self._falhas_funcoes.add(acao)
+                        self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
+                        self.log(detalhe)
+                        return False
                     contexto['recuperar']=not isinstance(exc,BloqueioLiberacao)
                     self.monitorar_pendencias=False
                     if recuperando:falhas_recuperacao+=1
