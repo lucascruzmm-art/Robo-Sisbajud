@@ -688,7 +688,8 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
 
     def clicar(self,chave,pausa=.5):
         # O passo seguinte já aguarda o título, a raiz do processo ou o fechamento.
-        if chave in ('menu_peticoes','carregar_processo_atual','fechar') and pausa == .5:
+        if ((chave in ('menu_peticoes','carregar_processo_atual') and pausa == .5)
+                or (chave == 'fechar' and pausa in (.25, .5))):
             pausa = .2
         if chave not in ('salvar','fechar'):return super().clicar(chave,pausa=pausa)
         import atalhos_saj as atalhos
