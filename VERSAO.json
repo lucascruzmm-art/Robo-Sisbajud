@@ -1,5 +1,5 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.71",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.72",
   "data": "2026-12-17",
   "revisao": "limpar_digitalizacao_alt_l",
   "situacao": "atualizacao_solicitada_pelo_usuario",
@@ -1366,5 +1366,6 @@
   "fluxo_observacao_1_4_67": true,
   "cnj_curto_1_4_68": false,
   "desempenho_1_4_70": true,
-  "desempenho_1_4_71": true
+  "desempenho_1_4_71": true,
+  "desempenho_1_4_72": true
 }

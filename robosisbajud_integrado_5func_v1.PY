@@ -690,7 +690,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         # O passo seguinte já aguarda o título, a raiz do processo ou o fechamento.
         if ((chave in ('menu_peticoes','carregar_processo_atual') and pausa == .5)
                 or (chave == 'fechar' and pausa in (.25, .5))):
-            pausa = .2
+            pausa = .2 if chave == 'fechar' else .12
         if chave not in ('salvar','fechar'):return super().clicar(chave,pausa=pausa)
         import atalhos_saj as atalhos
         if chave=='fechar':
@@ -3382,11 +3382,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual='digitalizacao'
         if not pendente or not pendente.get('consulta_enviada'):
             self.etapa('atualizar Digitalização: Limpar e consultar novamente o mesmo processo')
+            inicio_limpeza=time.monotonic()
             self.limpar_para_proximo()
+            inicio_consulta=time.monotonic()
             self.carregar_processo(registro)
+            self.log(f'[Tempo] Primeira limpeza {inicio_consulta-inicio_limpeza:.3f}s | Segunda limpeza e consulta {time.monotonic()-inicio_consulta:.3f}s')
             if pendente:pendente['consulta_enviada']=True
         else:self.log('Mesmo processo já reconsultado após petições; aguardar a árvore sem limpar ou consultar novamente.')
         atualizacao_documental.aguardar(self,pagina,navegacao.conferir_pagina)
+        inicio_arvore=time.monotonic()
         pagina_atual=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
         if pagina_atual!=pagina:raise RuntimeError('A página mudou durante a atualização da Digitalização.')
         rotulo=self.localizar_rotulo_processo(tempo=3)
@@ -3398,11 +3402,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if self.identificar_arvore_superior() is not None:
                 self.grupo_apos_peticoes=None;self.sem_pecas_sigilosas=False
                 if pendente:pendente['atualizada']=True
+                self.log(f'[Tempo] Identificação da página e árvore em {time.monotonic()-inicio_arvore:.3f}s')
                 self.log('Mesmo processo recarregado na Digitalização após Limpar; continuar decisões e liberação.')
                 return
             restante=limite-time.monotonic()
             if restante<=0:raise RuntimeError('A árvore não reapareceu após consultar o mesmo processo na Digitalização.')
-            self.aguardar(min(.25,restante))
+            self.aguardar(min(.12,restante))
 
     def atualizar_processo_apos_peticoes(self, registro):
         if getattr(self,'_origem_documentos',None)=='digitalizacao':
@@ -3535,17 +3540,21 @@ class MotorIntegrado(MotorPrincipalAprovado):
         elif getattr(self,'autos_iniciados',False) and getattr(self,'autos_hwnd',None):
             self.fechar_autos_para_observacao()
         self._abrindo_para_observacao=True
+        inicio_fluxo=time.monotonic()
         try:
             aba = self.garantir_fluxo()
+            self.log(f'[Tempo] Acesso ao Fluxo em {time.monotonic()-inicio_fluxo:.3f}s')
         finally:
             self._abrindo_para_observacao=False
         copia = dict(registro)
         copia['status'] = texto
         self.observador._aba_imediata = aba
         self.observador._consulta_observacao = True
+        inicio_obs=time.monotonic()
         try:
             self.observador.processar(copia)
         finally:
+            self.log(f'[Tempo] Pesquisa e edição da observação em {time.monotonic()-inicio_obs:.3f}s')
             self.observador._aba_imediata = None
             self.observador._consulta_observacao = False
         self._acao_gravacao_incerta=None

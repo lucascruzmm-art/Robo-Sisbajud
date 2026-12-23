@@ -122,7 +122,7 @@ def autos_em_foco(hwnd, pai):
         info.cbSize = ctypes.sizeof(info)
         thread = win32process.GetWindowThreadProcessId(hwnd)[0]
         return bool(thread and ctypes.windll.user32.GetGUIThreadInfo(thread, ctypes.byref(info))
-                    and info.active == raiz and info.flags == 0
+                    and info.active == raiz and info.flags in (0, 1)  # GUITHREADINFO permite somente o cursor piscando
                     and (info.focus == hwnd or (info.focus and w.IsChild(hwnd, info.focus)))
                     and w.GetForegroundWindow() == raiz)
     except Exception:

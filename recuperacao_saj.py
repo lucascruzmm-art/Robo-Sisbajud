@@ -188,6 +188,24 @@ def diagnosticar(motor,motivo):
     motor.log(detalhe)
     motor.supervisor.registrar(None,'navegacao',detalhe)
 
+def foco_nativo_apos_liberacao(w, p, raiz, pid):
+    """Tenta novamente apenas dentro do mesmo SAJ, sem enviar teclas."""
+    try:
+        ativo = w.GetForegroundWindow()
+        if ativo == raiz:
+            return True
+        if (not ativo or p.GetWindowThreadProcessId(ativo)[1]!=pid
+                or p.GetWindowThreadProcessId(raiz)[1]!=pid
+                or not w.IsWindowEnabled(raiz) or not w.IsWindowVisible(raiz)):
+            return False
+        from consulta_saj import retomar_consulta_spform
+        if normalizar(w.GetWindowText(ativo))!='SPFORM':
+            return False
+        return retomar_consulta_spform(w,p,ativo,raiz,raiz,pid)
+    except Exception:
+        return False
+
+
 def retornar_autos_apos_liberacao(motor,tempo=6):
     """Devolve o foco à página conhecida antes de Alt+L; não fecha nem assina diálogos."""
     import win32gui as w
@@ -209,11 +227,16 @@ def retornar_autos_apos_liberacao(motor,tempo=6):
             if not avisou:
                 motor.log('Liberação encerrada; devolver foco aos autos conhecidos antes de Limpar, sem repetir a assinatura.')
                 avisou=True
+            inicio_foco=time.monotonic()
+            via='Windows'
             try:
                 w.SetForegroundWindow(raiz)
             except Exception:
-                from pywinauto import Desktop
-                Desktop(backend='win32').window(handle=raiz).set_focus()
+                if not foco_nativo_apos_liberacao(w,p,raiz,pid):
+                    via='pywinauto'
+                    from pywinauto import Desktop
+                    Desktop(backend='win32').window(handle=raiz).set_focus()
+            motor.log(f'[Tempo] Foco da janela principal via {via} em {time.monotonic()-inicio_foco:.3f}s')
             ativo=w.GetForegroundWindow()
             if ativo and (w.GetAncestor(ativo,2) or ativo)==raiz and p.GetWindowThreadProcessId(ativo)[1]==pid:
                 motor.ativar_autos()

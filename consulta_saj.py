@@ -190,7 +190,15 @@ def fluxo_vinculado(janela, raiz, gui):
 def retomar_consulta_spform(w, p, ativo, raiz, hwnd, pid):
     """Somente a moldura vazia, não modal, pertencente à consulta."""
     try:
-        if (w.GetWindow(ativo, 4) != raiz or w.GetClassName(ativo) == '#32770'
+        dono = w.GetWindow(ativo, 4)
+        if dono != raiz:
+            # Aceitar uma única moldura intermediária do Fluxo do mesmo SAJ.
+            if (not dono or dono == ativo or w.GetWindow(dono, 4) != raiz
+                    or p.GetWindowThreadProcessId(dono)[1] != pid
+                    or not w.IsWindowEnabled(dono) or not w.IsWindowVisible(dono)
+                    or not fluxo_vinculado(dono, raiz, w)):
+                return False
+        if (w.GetClassName(ativo) == '#32770'
                 or not w.IsWindowEnabled(raiz) or not w.IsWindowEnabled(hwnd)
                 or not w.IsWindowVisible(raiz) or not w.IsWindowVisible(hwnd)
                 or p.GetWindowThreadProcessId(ativo)[1] != pid
@@ -201,7 +209,16 @@ def retomar_consulta_spform(w, p, ativo, raiz, hwnd, pid):
         w.EnumChildWindows(ativo, lambda h, _: filhos.append(h) if w.IsWindowVisible(h) else None, None)
         if filhos or w.GetForegroundWindow() != ativo or not w.IsWindowEnabled(raiz):
             return False
-        w.SetForegroundWindow(raiz)
+        try:
+            w.SetForegroundWindow(raiz)
+        except Exception:
+            if w.GetForegroundWindow() == raiz:
+                return True
+            if (w.GetForegroundWindow() != ativo or not w.IsWindowEnabled(raiz)
+                    or not w.IsWindowEnabled(hwnd) or w.GetWindow(ativo,4) != dono
+                    or p.GetWindowThreadProcessId(ativo)[1] != pid):
+                return False
+            w.BringWindowToTop(raiz)
         return w.GetForegroundWindow() == raiz
     except Exception:
         return False
@@ -240,6 +257,7 @@ class LeitorConsultaWindows:
                 if retomar_consulta_spform(w, p, ativo, raiz, hwnd, pid):
                     self.motor.log('Consulta retomada após spForm vazia. Revalidando janela e foco.')
                     return self.conferir(janela)
+                self.motor.log('spForm ainda ativa. Foco da consulta não confirmado, sem enviar teclas.')
             raise ConsultaIndisponivel('Aguardando retorno à consulta do SAJ; janela ativa: '
                                       + repr(titulo) + ' (PID ' + str(pid_ativo) + ').')
         if (not w.IsWindowEnabled(hwnd) or not w.IsWindowEnabled(raiz)
@@ -339,12 +357,19 @@ class ConsultaConferida:
         prazo=20 if getattr(self,'_consulta_abertura_autos',False) else 5
         limite = time.monotonic()+prazo
         avisou = False
+        estendeu = False
         while True:
             self.verificar()
             try:
                 return self.janela_pesquisa_conferida()
             except ConsultaIndisponivel as exc:
                 self.retornar_foco_do_robo()
+                if (prazo == 5 and not estendeu and "'SPFORM'" in str(exc).upper()
+                        and time.monotonic() >= limite):
+                    estendeu = True
+                    prazo += 4
+                    limite += 4
+                    self.log('spForm transitória. Aguardar mais 4s pela consulta sem fechar a janela.')
                 if time.monotonic() >= limite:
                     raise RuntimeError('O SAJ não recuperou o foco da pesquisa em '+str(prazo)+' segundos. '
                                        + str(exc)) from None
@@ -624,7 +649,11 @@ class ConsultaConferida:
 
     def consultar_processo(self,registro):
         self._processo_consulta=registro['processo']
-        return super().consultar_processo(registro)
+        inicio = time.monotonic()
+        try:
+            return super().consultar_processo(registro)
+        finally:
+            self.log(f'[Tempo] Consulta no Fluxo em {time.monotonic()-inicio:.3f}s')
 
     def caixa_resultado_por_numero(self):
         from pyscreeze import Box

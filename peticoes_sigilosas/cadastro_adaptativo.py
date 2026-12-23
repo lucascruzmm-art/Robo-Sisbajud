@@ -2,6 +2,22 @@
 import re,time,unicodedata
 from functools import lru_cache
 
+def protocolo_ampliado(linhas):
+ """Aceita um protocolo completo sob um único rótulo na imagem ampliada 2x."""
+ grupos=[linha.get('words') or [linha] for linha in linhas]
+ rotulos=[p for grupo in grupos for p in grupo if normalizar(p['text']).rstrip(':')=='PROTOCOLO']
+ if len(rotulos)!=1:return None
+ rotulo=rotulos[0]
+ valores=[]
+ for grupo in grupos:
+  partes=[p for p in grupo if 6<p['top']-rotulo['top']<=90
+          and -100<=p['left']-rotulo['left']<=340]
+  if not partes or abs(partes[0]['left']-rotulo['left'])>100:continue
+  texto=normalizar(''.join(p['text'] for p in partes)).replace(' ','')
+  if re.fullmatch(r'[A-Z]{3,6}\.\d{2}\.\d{6,12}-\d{1,2}',texto):valores.append(texto)
+ return 'ocr:'+valores[0] if len(valores)==1 else None
+
+
 def normalizar(s):
  if isinstance(s,str) and s.isascii():return ' '.join(s.replace('&','').upper().split())
  return ' '.join(''.join(c for c in unicodedata.normalize('NFD',str(s)) if not unicodedata.combining(c)).replace('&','').upper().split())
@@ -332,6 +348,13 @@ class CadastroAdaptativo:
     assinatura=self.api_peticoes.assinatura_protocolo(im.crop((l,c,r,f)))
     if assinatura is not None:valor='imagem-protocolo:'+assinatura
 
+  if valor is None and not valores and len(rotulos)<=1 and hasattr(im,'resize'):
+   self.verificar()
+   if self.linha()!=identidade or self.localizar_cadastro_nativo()!=pagina:return None
+   ampliada=im.resize((im.width*2,im.height*2))
+   valor=protocolo_ampliado(self.ler_protocolo_ocr(ampliada))
+   if self.linha()!=identidade or self.localizar_cadastro_nativo()!=pagina:return None
+   if valor:self.log('Protocolo completo identificado em leitura ampliada.')
   self._ocr_protocolo=(chave,valor)
   if valor:self.log('Protocolo conferido pelo rótulo e valor na imagem do cadastro.')
   return valor
