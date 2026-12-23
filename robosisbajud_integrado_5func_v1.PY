@@ -1613,7 +1613,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             navegacao.retornar_autos_apos_liberacao(self)
         import atalhos_saj as atalhos
         import win32gui as w
+        inicio_busca=time.monotonic()
         pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        self.log(f'[Tempo] Localizar Digitalização para fechar: {time.monotonic()-inicio_busca:.3f}s')
         if pagina is None:raise RuntimeError('Página de Digitalização não confirmada para fechar.')
         if getattr(self,'_acao_gravacao_incerta',None):
             raise RuntimeError('Gravação pendente na Digitalização; não fechar antes da conferência.')
@@ -2855,7 +2857,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if sobre != hwnd and not win32gui.IsChild(hwnd, sobre):
             raise RuntimeError('A Visualização de Autos não ficou visível para ativação. Nenhum clique foi enviado.')
         self.pg.click(*ponto)
-        self.aguardar(.2)
+        if getattr(self,'_liberacao_concluida_aguarda_limpeza',False):
+            import espera_juntada as ej
+            ej.pausa(self,'retorno da liberação',.2,lambda: ej.foco_mdi(hwnd,pai))
+        else:
+            self.aguardar(.2)
         return hwnd
 
     def focar_arvore_antes_de_confirmar_autos(self):

@@ -56,7 +56,7 @@ def campo(ponto, modo='foco', valor=None):
     if 'EDIT' not in gui.GetClassName(h).upper():
         return False
     if modo=='inicio':
-        return info.caret==h and 0<=info.rect.left<=3
+        return inicio_confirmado(h,info,gui.GetClassName(h).upper())
     if modo=='edicao':
         return info.caret==h
     texto=texto_nativo(h)
@@ -65,3 +65,35 @@ def campo(ponto, modo='foco', valor=None):
     if modo=='processo':
         return ''.join(x for x in texto if x.isdigit())==valor
     return texto.strip()==valor
+
+
+def inicio_confirmado(h,info,classe):
+    if info.caret!=h:
+        return False
+    if 0<=info.rect.left<=3:
+        return True
+    if classe not in ('EDIT','TEDIT','TMASKEDIT','TDBEDIT'):
+        return False
+    # Campos com margem interna podem ter o cursor inicial além do pixel 3.
+    import ctypes as c
+    from ctypes import wintypes as w
+    enviar=c.WinDLL('user32').SendMessageTimeoutW
+    enviar.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM,w.UINT,w.UINT,c.POINTER(c.c_size_t)]
+    enviar.restype=w.LPARAM
+    a,b=c.c_uint(1),c.c_uint(1)
+    retorno=c.c_size_t()
+    return bool(enviar(h,0xB0,c.addressof(a),c.addressof(b),2,60,c.byref(retorno))
+                and a.value==b.value==0)
+
+
+def foco_mdi(pagina,pai):
+    import win32gui as w
+    try:
+        raiz=w.GetAncestor(pagina,2)
+        return bool(pai and raiz and raiz==w.GetForegroundWindow()
+                    and 'MDICLIENT' in w.GetClassName(pai).upper()
+                    and w.IsWindowEnabled(pagina) and w.IsWindowVisible(pagina)
+                    and w.SendMessageTimeout(pai,0x229,0,0,2,60)[1]==pagina
+                    and raiz==w.GetForegroundWindow())
+    except (OSError,AttributeError,TypeError,IndexError):
+        return False

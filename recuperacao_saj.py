@@ -166,8 +166,9 @@ def localizar_pagina(motor,titulo):
         if not w.IsWindowVisible(raiz) or not w.IsWindowEnabled(raiz):return None
         base=raiz
     raiz=w.GetAncestor(base,2) or base;paginas=set()
+    esperado_titulo=normalizar(titulo)
     def ler(h,extra):
-        if not w.IsWindowVisible(h) or normalizar(w.GetWindowText(h))!=normalizar(titulo):return
+        if not w.IsWindowVisible(h) or normalizar(w.GetWindowText(h))!=esperado_titulo:return
         atual=h;vistos=set()
         while atual and atual!=raiz and atual not in vistos:
             vistos.add(atual);e,t,d,b=w.GetWindowRect(atual)
