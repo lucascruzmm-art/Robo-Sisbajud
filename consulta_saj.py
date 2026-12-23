@@ -187,6 +187,26 @@ def fluxo_vinculado(janela, raiz, gui):
     return False
 
 
+def retomar_consulta_spform(w, p, ativo, raiz, hwnd, pid):
+    """Somente a moldura vazia, não modal, pertencente à consulta."""
+    try:
+        if (w.GetWindow(ativo, 4) != raiz or w.GetClassName(ativo) == '#32770'
+                or not w.IsWindowEnabled(raiz) or not w.IsWindowEnabled(hwnd)
+                or not w.IsWindowVisible(raiz) or not w.IsWindowVisible(hwnd)
+                or p.GetWindowThreadProcessId(ativo)[1] != pid
+                or p.GetWindowThreadProcessId(raiz)[1] != pid
+                or normalizar(w.GetWindowText(ativo)) != 'SPFORM'):
+            return False
+        filhos = []
+        w.EnumChildWindows(ativo, lambda h, _: filhos.append(h) if w.IsWindowVisible(h) else None, None)
+        if filhos or w.GetForegroundWindow() != ativo or not w.IsWindowEnabled(raiz):
+            return False
+        w.SetForegroundWindow(raiz)
+        return w.GetForegroundWindow() == raiz
+    except Exception:
+        return False
+
+
 class LeitorConsultaWindows:
     def __init__(self, motor):
         self.motor = motor
@@ -214,6 +234,12 @@ class LeitorConsultaWindows:
             raiz = raiz_ativa
         if raiz_ativa != raiz or pid_ativo != pid:
             titulo = w.GetWindowText(ativo)
+            if (pid_ativo == pid and esperado == pid and normalizar(titulo) == 'SPFORM'
+                    and time.monotonic() >= getattr(self, '_proximo_retorno', 0)):
+                self._proximo_retorno = time.monotonic() + 2
+                if retomar_consulta_spform(w, p, ativo, raiz, hwnd, pid):
+                    self.motor.log('Consulta retomada após spForm vazia. Revalidando janela e foco.')
+                    return self.conferir(janela)
             raise ConsultaIndisponivel('Aguardando retorno à consulta do SAJ; janela ativa: '
                                       + repr(titulo) + ' (PID ' + str(pid_ativo) + ').')
         if (not w.IsWindowEnabled(hwnd) or not w.IsWindowEnabled(raiz)

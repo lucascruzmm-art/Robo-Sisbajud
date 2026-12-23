@@ -108,7 +108,8 @@ def autos_em_foco(hwnd, pai):
             return False
         x, y, direita, baixo = w.GetWindowRect(hwnd)
         ponto = (x + min(200, (direita-x)//2), y+12)
-        if baixo <= y+12 or direita <= x or w.WindowFromPoint(ponto) != hwnd:
+        sobre = w.WindowFromPoint(ponto)
+        if baixo <= y+12 or direita <= x or not sobre or (sobre != hwnd and not w.IsChild(hwnd, sobre)):
             return False
         import win32process
         import ctypes

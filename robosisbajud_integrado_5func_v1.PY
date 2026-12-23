@@ -687,9 +687,13 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         return super().localizar_em_captura(chave,captura)
 
     def clicar(self,chave,pausa=.5):
+        # O passo seguinte já aguarda o título, a raiz do processo ou o fechamento.
+        if chave in ('menu_peticoes','carregar_processo_atual','fechar') and pausa == .5:
+            pausa = .2
         if chave not in ('salvar','fechar'):return super().clicar(chave,pausa=pausa)
         import atalhos_saj as atalhos
         if chave=='fechar':
+            inicio_fechar=time.monotonic()
             conhecida=getattr(self,'_cadastro_fechamento_hwnd',None)
             if conhecida and not self.aguardar_cadastro_para_fechar(conhecida):
                 return 'cadastro já fechado'
@@ -744,7 +748,9 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
             if not self.aguardar_cadastro_para_fechar(pagina):
                 return 'cadastro já fechado'
             via=atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
-        if chave=='fechar':self.confirmar_fechamento_cadastro(pagina)
+        if chave=='fechar':
+            self.confirmar_fechamento_cadastro(pagina)
+            self.log(f'[Tempo] Fechamento do cadastro em {time.monotonic()-inicio_fechar:.3f}s.')
         return via
 
     def aguardar_saj_apos_salvar(self):
@@ -819,6 +825,13 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
             return resultado
         finally:
             self._alvo_salvar_peticao=None
+
+    def abrir_cadastro(self):
+        inicio = time.monotonic()
+        try:
+            return super().abrir_cadastro()
+        finally:
+            self.log(f'[Tempo] Abertura e leitura da raiz do cadastro em {time.monotonic()-inicio:.3f}s.')
 
     def processar_item(self, numero, identidade):
         self._salvamento_confirmado=False
@@ -3351,6 +3364,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return juntada_pendente.reativar_pagina(self,pagina)
 
     def atualizar_digitalizacao(self, registro):
+        inicio = time.monotonic()
+        try:
+            return self._atualizar_digitalizacao(registro)
+        finally:
+            self.log(f'[Tempo] Atualização da Digitalização em {time.monotonic()-inicio:.3f}s.')
+
+    def _atualizar_digitalizacao(self, registro):
         import atualizacao_documental
         pendente=getattr(self,'_atualizacao_peticoes',None)
         if pendente and pendente['registro'] is not registro:
@@ -3580,9 +3600,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if acao=='peticoes' and self.resumos_acoes.get(acao,{}).get('nao_identificadas',0):
                 raise RuntimeError('Há petições sem estado de sigilo identificado; função pendente.')
             return detalhe
+        inicio_acao = time.monotonic()
         try:
             return super().executar_acao(registro, acoes, acao, executar_com_resumo)
         finally:
+            agora = time.monotonic()
+            retorno = getattr(getattr(self,'supervisor',None),'ultima_reconexao',None)
+            contexto_tempo = '' if retorno is None else f' | {agora-retorno:.1f}s desde a reconexão'
+            self.log(f'[Tempo] Função {acao} em {agora-inicio_acao:.3f}s{contexto_tempo}')
             # Contabilizar retiradas já salvas mesmo se a etapa falhou depois.
             motor = getattr(self, 'peticoes_correntes', None)
             if acao == 'peticoes' and motor is not None and getattr(motor, 'registro', None) is registro and getattr(motor, 'salvas', None) is not None:

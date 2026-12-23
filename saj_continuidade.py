@@ -380,4 +380,7 @@ class Supervisor:
             self.ocupado = False
 
     def recuperou(self):
+        if self.conexao_desde is not None:
+            self.ultima_reconexao = self.agora()
+            self.motor.log(f'[Tempo] Recuperação da conexão em {self.ultima_reconexao-self.conexao_desde:.3f}s.')
         self.conexao_desde = None

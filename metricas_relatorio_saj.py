@@ -82,8 +82,23 @@ def campos_resumo(resumo,acoes=()):
             ('Término em relatório parcial','Em aberto enquanto a execução estiver pausada ou interrompida; o total usa a referência do relatório.')]
 
 
+def parciais(cabecalhos, linhas):
+    from resultados_saj import TITULOS
+    funcoes = [(i, nome) for i,nome in enumerate(cabecalhos) if nome in TITULOS.values()]
+    for linha in linhas:
+        feitas = [nome for i,nome in funcoes if linha[i] == 'Concluído']
+        faltam = [nome for i,nome in funcoes if linha[i] != 'Concluído']
+        if feitas and faltam:
+            yield (f'Linha {linha[0]}', ', '.join(faltam))
+
+
 def exportar(caminho,cabecalhos,linhas,resumo,acoes=()):
-    campos=campos_resumo(resumo,acoes)
+    campos=list(campos_resumo(resumo,acoes))
+    pendencias=list(parciais(cabecalhos,linhas))
+    campos.append(('Processos parcialmente concluídos na planilha',len(pendencias)))
+    if pendencias:
+        campos.append(('Linha na planilha','Funções ainda sem conclusão'))
+        campos.extend(pendencias)
     caminho=Path(caminho).with_suffix('.xlsx')
     from openpyxl import Workbook
     from openpyxl.styles import Font,PatternFill,Alignment
