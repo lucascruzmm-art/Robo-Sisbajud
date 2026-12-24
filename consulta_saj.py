@@ -367,6 +367,19 @@ class ConsultaConferida:
                 if (prazo == 5 and not estendeu and "'SPFORM'" in str(exc).upper()
                         and time.monotonic() >= limite):
                     estendeu = True
+                    if (getattr(self,'_consulta_observacao',False) is True
+                            and getattr(self,'_aguardando_resultado_obs',False) is True):
+                        import retorno_fluxo
+                        try:
+                            if retorno_fluxo.tentar(self):
+                                self.log('Foco recuperado após conferir CNJ e resultado único. Revalidando a consulta.')
+                                return self.janela_pesquisa_conferida()
+                        except (OSError,AttributeError,ValueError) as erro:
+                            self.log('Conferência visual indisponível: '+str(erro))
+                        except Exception as erro:
+                            if type(erro).__module__ not in ('pywintypes','win32gui'):
+                                raise
+                            self.log('Janela mudou durante a recuperação do foco.')
                     prazo += 4
                     limite += 4
                     self.log('spForm transitória. Aguardar mais 4s pela consulta sem fechar a janela.')

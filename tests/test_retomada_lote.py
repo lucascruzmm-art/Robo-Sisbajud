@@ -23,7 +23,7 @@ assert x.valores(999)==(60,2,0,30)
 x.retomar(1000);x.encerrar(1010);assert x.valores(2000)==(70,2,0,35)
 x.iniciar(2000);assert x.valores(2001)==(1,0,0,None)
 # A juntada já concluída não chama o procedimento ou grava outra tentativa.
-a=object.__new__(m.MotorIntegrado);a.verificar=Mock();a.log=Mock();a.concluidas=[];a.resultados_acoes=[]
+a=object.__new__(m.MotorIntegrado);a.verificar=Mock();a.evento=Mock();a.log=Mock();a.concluidas=[];a.resultados_acoes=[]
 f=Mock();r={'_iid_lote':'b','_retomada_concluidas':('juntada',)}
 with patch.object(m.MotorPrincipalAprovado,'executar_acao') as aprovado:
  a.executar_acao(r,('juntada','liberacao'),'juntada',f)

@@ -311,7 +311,11 @@ class ObservadorIntegrado(editor_observacao.EditorConferido, consulta_fluxo.Cons
                 anterior=atual
                 self.aguardar(.2)
             return False
-        return super().aguardar_consulta()
+        self._aguardando_resultado_obs=True
+        try:
+            return super().aguardar_consulta()
+        finally:
+            self._aguardando_resultado_obs=False
 
 def ler_arvore_com_ocr_windows(imagem, verificar, tempo=15):
     """OCR local do Windows; a captura temporária não sai da máquina."""
@@ -1085,7 +1089,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def _instalar_observacao_continuidade(self):
         # Observação e transição têm esperas próprias; todos compartilham o prazo.
-        for motor in (self.observador, self.pendencias):
+        # ObservadorIntegrado.verificar já chama conferir_continuidade.
+        for motor in (self.pendencias,):
             original = motor.verificar
             def verificar(original=original):
                 original()
@@ -1093,6 +1098,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
             motor.verificar = verificar
 
     def conferir_continuidade(self):
+        inicio = time.perf_counter()
+        try:
+            return self._conferir_continuidade()
+        finally:
+            self._segundos_supervisao = getattr(self,'_segundos_supervisao',0.) + (time.perf_counter()-inicio)
+            self._leituras_supervisao = getattr(self,'_leituras_supervisao',0) + 1
+
+    def _conferir_continuidade(self):
         supervisor = getattr(self, 'supervisor', None)
         if supervisor is not None:
             try:
@@ -3552,6 +3565,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self._abrindo_para_observacao=False
         copia = dict(registro)
         copia['status'] = texto
+        copia['_progresso_obs']=registro.setdefault('_progresso_obs',{})
         self.observador._aba_imediata = aba
         self.observador._consulta_observacao = True
         inicio_obs=time.monotonic()
@@ -3638,6 +3652,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def processo(self, registro, acoes):
         self.resumos_acoes = {a: dict(r) for a, r in registro.get('_retomada_resumos', {}).items()}
         self.registro_corrente = registro
+        self._segundos_supervisao = 0.
+        self._leituras_supervisao = 0
+        inicio_cpu = time.process_time()
         if hasattr(self, 'supervisor'):
             self.supervisor.fase_observada = None
         self._dispensar_pendencias = 'transicao' not in acoes
@@ -3659,6 +3676,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.monitorar_pendencias = False
             self._dispensar_pendencias = False
             self.registro_corrente = None
+            self.log(f'[Desempenho] Supervisão {self._leituras_supervisao} chamadas em {self._segundos_supervisao:.3f}s | CPU do aplicativo {time.process_time()-inicio_cpu:.3f}s')
 
     def processo_integrado(self, registro, acoes):
         acoes = normalizar_acoes(acoes)
@@ -3774,6 +3792,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         return False
                     contexto['recuperar']=not isinstance(exc,BloqueioLiberacao)
                     self.monitorar_pendencias=False
+                    if acao=='observacao' and 'SPFORM' in str(exc).upper():
+                        contexto['spform_consulta']=True
                     if recuperando:falhas_recuperacao+=1
                     parcial=(acao=='juntada' and getattr(self,'_juntada_iniciada',False))
                     incerta=getattr(self,'_acao_gravacao_incerta',None)==acao or parcial
@@ -3791,6 +3811,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     self.log(detalhe+' Preservar as outras funções e seguir quando a navegação estiver disponível.')
                     if hasattr(self,'supervisor'):self.supervisor.registrar(None,'acao_pendente',detalhe)
                     if falhas_recuperacao>=2:
+                        if (acao=='observacao' and not incerta and contexto.get('spform_consulta')
+                                and self.fluxo_seguro_apos_spform(registro)):
+                            self.log('Observação pendente registrada. Fluxo disponível para o próximo processo.')
+                            return False
                         self.pausar_indisponibilidade('Não foi possível restabelecer uma tela segura após duas recuperações. Resultados por função preservados; use Continuar.')
                     return False
 
@@ -3962,6 +3986,34 @@ class MotorIntegrado(MotorPrincipalAprovado):
             return navegacao.dispensar_dialogo(self,janela)
         finally:
             supervisor.ocupado=anterior
+
+    def fluxo_seguro_apos_spform(self, registro):
+        obs=self.observador
+        if (getattr(self,'_acao_gravacao_incerta',None)
+                or getattr(obs,'_processo_consulta',None)!=registro.get('processo')
+                or not getattr(obs,'janela_consulta',None)):
+            return False
+        try:
+            self.verificar()
+            if self.supervisor.leitor.ler() is not None:return False
+            try:
+                obs.janela_pesquisa_conferida()
+            except consulta_fluxo.ConsultaIndisponivel:
+                import retorno_fluxo
+                if not retorno_fluxo.tentar(obs):return False
+                obs.janela_pesquisa_conferida()
+            if obs.leitor_editor.editor() is not None:return False
+            obs.nova_pesquisa()
+            obs.janela_pesquisa_conferida()
+            self.tela_atual='fluxo'
+            return True
+        except principal.ParadaSolicitada:
+            raise
+        except Exception as exc:
+            if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
+                raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+            self.log('Fluxo ainda indisponível após spForm: '+str(exc))
+            return False
 
     def reiniciar_consulta_fluxo(self):
         """Última alternativa de navegação: fechar só autos e reabrir a pesquisa."""
@@ -4224,6 +4276,7 @@ class LoteRetomavel:
         self.resumos = {}
         self.incertas = {}
         self.resultados_funcoes = {}
+        self.progresso_obs = {}
 
     def registrar(self, tipo, dados):
         if tipo == 'linha':
@@ -4886,6 +4939,11 @@ class AplicativoVersao11(AplicativoIntegrado):
         ordem = [iid for iid in self.lote_retomavel.ids if iid in self.registros]
         self.posicoes_execucao = tuple(ordem.index(iid) + 1 for iid, _ in tarefas)
         self.total_execucao = len(ordem)
+        if 'observacao' in acoes:
+            for iid, registro in tarefas:
+                if iid in getattr(self,'_repetir_explicitos',set()):
+                    self.lote_retomavel.progresso_obs.pop(iid,None)
+                registro['_progresso_obs']=self.lote_retomavel.progresso_obs.setdefault(iid,{})
         self.retomando = retomar
         self.definir_executando(True)
         self.retomando = False
@@ -4900,6 +4958,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             try:
                 motor = MotorIntegrado(self.parar, self.evento)
                 motor.ignorar_erros = ignorar_erros
+                motor.log('[Desempenho] Motor novo com supervisor independente. Modo ' + ('retomada' if retomar else 'início'))
                 motor.executar(tarefas, acoes, inicio)
             except Exception as exc:
                 self.evento('fase', 'Execução interrompida')

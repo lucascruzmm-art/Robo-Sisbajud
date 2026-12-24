@@ -223,30 +223,55 @@ class EditorConferido:
     def processar(self, registro):
         # Mantém consulta, seleção, Limpar e Sim. Após reabrir Editar, os botões
         # devem ser procurados na janela NOVA, nunca no handle anterior.
+        estado = registro.get('_progresso_obs')
+        chave = (registro.get('_iid_lote'), registro.get('processo'), registro.get('status'))
+        if estado is not None and estado.get('chave') != chave:
+            estado.clear()
+            estado['chave'] = chave
+        def registrar(fase):
+            if estado is not None:
+                estado['fase'] = fase
+                self.log('[Observação] ' + fase)
         self.consultar_processo(registro)
         self.etapa('selecionar o processo conforme o fundo e conferir a caixa')
         self.selecionar_processo(registro)
-        self.etapa('limpar observação anterior')
-        self.clicar('obs_limpar')
-        confirmacao = self.localizar('obs_confirmacao')
-        janela = self.api_consulta.janela_saj_no_ponto(confirmacao)
-        self.etapa('confirmar limpeza')
-        self.clicar('obs_confirmar', regiao=self.regiao_janela(janela))
-        self.aguardar_sumir('obs_confirmacao')
+        registrar('Processo selecionado e caixa conferida')
+        if estado is not None and estado.get('limpa') and not estado.get('salvar_enviado'):
+            self.log('[Observação] Retomando edição após limpeza já confirmada neste lote.')
+        else:
+            self.etapa('limpar observação anterior')
+            self.clicar('obs_limpar')
+            registrar('Limpeza solicitada')
+            confirmacao = self.localizar('obs_confirmacao')
+            janela = self.api_consulta.janela_saj_no_ponto(confirmacao)
+            self.etapa('confirmar limpeza')
+            self.clicar('obs_confirmar', regiao=self.regiao_janela(janela))
+            self.aguardar_sumir('obs_confirmacao')
+            if estado is not None:
+                estado['limpa'] = True
+                estado['salvar_enviado'] = False
+            registrar('Limpeza confirmada pelo fechamento do diálogo')
         self.verificar_foco_consulta()
         self.etapa('editar observação')
         self.clicar('obs_editar')
         titulo = self.localizar('obs_titulo')
         self.api_consulta.janela_saj_no_ponto(titulo)
         self._titulo_observacao_atual = titulo
+        registrar('Editor aberto')
         self.preencher_observacao(titulo, registro['status'])
+        registrar('Texto inserido e conferido')
         janela = self.api_consulta.janela_saj_no_ponto(self._titulo_observacao_atual)
         self.etapa('salvar observação')
+        if estado is not None:
+            estado['salvar_enviado'] = True
         self.clicar('obs_salvar', regiao=self.regiao_janela(janela))
+        registrar('Comando Salvar enviado')
         self.etapa('fechar observação')
         self.clicar('obs_fechar', regiao=self.regiao_janela(janela))
         self.aguardar_sumir('obs_titulo')
+        registrar('Editor fechado após Salvar')
         self.nova_pesquisa()
+        registrar('Nova pesquisa disponível')
 
     def fechar_editor_apos_erro(self):
         """Usa Fechar do editor conhecido; Esc não fecha essa janela no SAJ."""
