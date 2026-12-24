@@ -248,7 +248,8 @@ class Supervisor:
     def __init__(self, motor, pasta, leitor=None, relogio=time.monotonic):
         self.motor, self.pasta = motor, Path(pasta)
         self.leitor = leitor or LeitorWindows(motor)
-        self.agora = relogio
+        self._tempo_salvando = 0.
+        self.agora = lambda: relogio() - self._tempo_salvando
         self.prazos = []
         self.ocupado = False
         self.ultima_leitura = -1.
@@ -258,6 +259,11 @@ class Supervisor:
         self.spform_importacao_desde = None
         self.fase_observada = None
         self.inicio_fase = self.agora()
+
+    def descontar_salvamento(self, segundos):
+        # Mantém os prazos relativos dos contextos abertos sem alterar o relógio do relatório.
+        self._tempo_salvando += max(0., segundos)
+        self.ultima_leitura = -1.
 
     @contextmanager
     def prazo(self, nome, segundos=30):

@@ -1138,6 +1138,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def preparar_documentos_na_digitalizacao(self,registro):
         """Adaptador: reutiliza árvore/cadeado/cadastro na página real da Digitalização."""
+        ultimo=getattr(self,'_ultimo_salvamento_saj',None)
+        if ultimo and ultimo[0] is registro:
+            self.esperar_salvamento_saj(ultimo[1])
         pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
         if pagina is None:raise RuntimeError('Digitalização não reconhecida para continuar as ações documentais.')
         navegacao.conferir_pagina(self,pagina)
@@ -1508,6 +1511,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self._acao_gravacao_incerta='juntada'
             pendente=getattr(self,'_juntada_pendente',None)
             if pendente and pendente.get('importado'):
+                import espera_salvamento_saj
+                pendente['alvo_salvamento']=espera_salvamento_saj.identidade(pagina)
                 pendente['salvar_enviado']=True;pendente['estado']='enviado'
                 self.fase='aguardar salvamento da peça importada'
                 self.evento('fase',self.fase)
@@ -1535,8 +1540,26 @@ class MotorIntegrado(MotorPrincipalAprovado):
             validar_clique=self.saj_disponivel,pausa=.1)
         return True
 
+    def ocr_aviso_salvamento(self, imagem, verificar):
+        try:
+            return ler_arvore_com_ocr_windows(imagem, verificar, tempo=4)
+        except principal.ParadaSolicitada:
+            raise
+        except RuntimeError as exc:
+            self.log('Leitura da faixa de salvamento indisponível: '+str(exc))
+            return []
+
+    def esperar_salvamento_saj(self, pendente, visual=False):
+        alvo=pendente.get('alvo_salvamento')
+        if not alvo or not pendente.get('envio_concluido'):return
+        import espera_salvamento_saj
+        espera_salvamento_saj.aguardar(self,alvo,lambda: principal.Motor.verificar(self),visual)
+
     def verificar(self):
         super().verificar()
+        pendente=getattr(self,'_juntada_pendente',None)
+        if pendente and pendente.get('envio_concluido'):
+            self.esperar_salvamento_saj(pendente)
         self.conferir_prazo_recuperacao()
         self.conferir_continuidade()
         self.conferir_pendencia()
@@ -3657,6 +3680,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         inicio_cpu = time.process_time()
         if hasattr(self, 'supervisor'):
             self.supervisor.fase_observada = None
+        self._ultimo_salvamento_saj=None
         self._dispensar_pendencias = 'transicao' not in acoes
         self.monitorar_pendencias = False
         self.pendencias_vistas = 0
