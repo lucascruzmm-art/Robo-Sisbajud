@@ -1582,7 +1582,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         for tentativa in range(2):
             try:
                 self._consultar_numero(registro)
-                self.conferir_processo_recuperado(registro,autos=False)
+                if tentativa:
+                    self.conferir_processo_recuperado(registro,autos=False)
                 return
             except continuidade.ConsultaSemResultado as exc:
                 self._digitando_cnj=False
@@ -1619,13 +1620,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.clicar_campo_processo()
         self.tecla('home', pausa=0.5)
         self.verificar()
-        if self._digitando_cnj:
-            from entrada_processo import preencher
-            preencher(self,principal.digitos(registro['processo']),
-                      lambda pos:self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO))
-        else:
-            self.pg.write(principal.digitos(registro['processo']), interval=0.05)
-            self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO)
+        self.pg.write(principal.digitos(registro['processo']), interval=0.05)
+        self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO)
         self.etapa('carregar processo com Tab')
         self.monitorar_pendencias = True
         limite = time.monotonic() + TEMPO_BUSCA_PENDENCIAS_INTEGRADO

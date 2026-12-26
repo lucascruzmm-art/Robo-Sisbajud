@@ -1434,8 +1434,8 @@ class Motor:
 
         self.verificar()
         self.pg.click(x, y)
-        self._ponto_juntada = (x,y)
         if ej.integrado(self):
+            self._ponto_juntada = (x,y)
             ej.pausa(self,'foco Processo',pausa,lambda: ej.campo((x,y)))
         else:
             self.aguardar(pausa)
@@ -2775,25 +2775,14 @@ class Motor:
             ej.pausa(self,'Home',.5,lambda: ej.campo(ponto,'inicio'))
 
         self.verificar()
-        numero = digitos(registro['processo'])
-        if getattr(self,'_digitando_cnj',False) is True:
-            from entrada_processo import preencher
-            def esperar_edicao(pos):
-                if ponto:
-                    ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
-                             lambda: ej.campo(pos,'processo',numero))
-                else:
-                    self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
-            preencher(self,numero,esperar_edicao)
+        self.pg.write(
+            digitos(registro['processo']), interval=0.05
+        )
+        if ponto:
+            ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
+                     lambda: ej.campo(ponto,'processo',digitos(registro['processo'])))
         else:
-            self.pg.write(
-                digitos(registro['processo']), interval=0.05
-            )
-            if ponto:
-                ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
-                         lambda: ej.campo(ponto,'processo',digitos(registro['processo'])))
-            else:
-                self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
+            self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
 
         marcar('Home e preenchimento')
         self.etapa('carregar processo com Tab')

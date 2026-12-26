@@ -1,12 +1,12 @@
-name: Publicar Robô Sisbajud 1.4.77
+name: Publicar Robô Sisbajud 1.4.78
 on:
   push:
-    branches: [atualizacao-1-4-77]
+    branches: [atualizacao-1-4-78]
 permissions:
   contents: write
   actions: write
 concurrency:
-  group: publicar-1-4-77
+  group: publicar-1-4-78
   cancel-in-progress: true
 jobs:
   construir-testar-publicar:
@@ -17,7 +17,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-77&per_page=30" | ConvertFrom-Json
+          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-78&per_page=30" | ConvertFrom-Json
           foreach ($run in $runs.workflow_runs) {
             if ($run.id -lt [long]$env:GITHUB_RUN_ID -and $run.status -ne 'completed') {
               gh api --method POST "repos/${{ github.repository }}/actions/runs/$($run.id)/cancel"
@@ -29,9 +29,7 @@ jobs:
           python-version: '3.11'
           architecture: x64
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -p test_entrada_1477.py -v
       - run: python tests/test_foco_1477_windows.py
-      - run: python tests/test_entrada_1477_windows.py
       - run: python -m unittest discover -s tests -p test_espera_juntada_1459.py -v
       - run: python -m unittest discover -s tests -p test_preparo_1460.py -v
       - run: python -m unittest discover -s tests -p test_recuperacao_1461.py -v
@@ -137,7 +135,7 @@ jobs:
       - run: python instalador/testar_instalacao.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Instalador-Robo-Sisbajud-1.4.77
+          name: Instalador-Robo-Sisbajud-1.4.78
           path: dist/instalador/*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -149,6 +147,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-77" --jq '.object.sha'
+          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-78" --jq '.object.sha'
           if ($head -ne $env:GITHUB_SHA) { throw 'Construção substituída; não publicar.' }
-          gh release create v1.4.77 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.77" --notes-file docs/ALTERACOES_1_4_77.md --latest
+          gh release create v1.4.78 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.78" --notes-file docs/ALTERACOES_1_4_78.md --latest
