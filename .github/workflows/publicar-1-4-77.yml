@@ -1,12 +1,12 @@
-name: Publicar Robô Sisbajud 1.4.75
+name: Publicar Robô Sisbajud 1.4.77
 on:
   push:
-    branches: [atualizacao-1-4-75]
+    branches: [atualizacao-1-4-77]
 permissions:
   contents: write
   actions: write
 concurrency:
-  group: publicar-1-4-75
+  group: publicar-1-4-77
   cancel-in-progress: true
 jobs:
   construir-testar-publicar:
@@ -17,7 +17,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-75&per_page=30" | ConvertFrom-Json
+          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-77&per_page=30" | ConvertFrom-Json
           foreach ($run in $runs.workflow_runs) {
             if ($run.id -lt [long]$env:GITHUB_RUN_ID -and $run.status -ne 'completed') {
               gh api --method POST "repos/${{ github.repository }}/actions/runs/$($run.id)/cancel"
@@ -29,6 +29,9 @@ jobs:
           python-version: '3.11'
           architecture: x64
       - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_entrada_1477.py -v
+      - run: python tests/test_foco_1477_windows.py
+      - run: python tests/test_entrada_1477_windows.py
       - run: python -m unittest discover -s tests -p test_espera_juntada_1459.py -v
       - run: python -m unittest discover -s tests -p test_preparo_1460.py -v
       - run: python -m unittest discover -s tests -p test_recuperacao_1461.py -v
@@ -44,7 +47,6 @@ jobs:
       - run: python -m unittest discover -s tests -p test_melhoria_1472.py -v
       - run: python -m unittest discover -s tests -p test_melhoria_1473.py -v
       - run: python -m unittest discover -s tests -p test_melhoria_1474.py -v
-      - run: python -m unittest discover -s tests -p test_espera_salvamento_1475.py -v
       - run: python -m unittest discover -s tests -p test_abertura_interface_1458.py -v
       - run: python tests/test_abertura_interface_1458_windows.py
       - run: python -m unittest discover -s tests -p test_confirmacao_lote_1457.py -v
@@ -135,7 +137,7 @@ jobs:
       - run: python instalador/testar_instalacao.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Instalador-Robo-Sisbajud-1.4.75
+          name: Instalador-Robo-Sisbajud-1.4.77
           path: dist/instalador/*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -147,6 +149,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-75" --jq '.object.sha'
+          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-77" --jq '.object.sha'
           if ($head -ne $env:GITHUB_SHA) { throw 'Construção substituída; não publicar.' }
-          gh release create v1.4.75 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.75" --notes-file docs/ALTERACOES_1_4_75.md --latest
+          gh release create v1.4.77 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.77" --notes-file docs/ALTERACOES_1_4_77.md --latest

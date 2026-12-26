@@ -34,13 +34,9 @@ def campo(ponto, modo='foco', valor=None):
     from ctypes import wintypes as w
     import win32gui as gui
     from campos_autos import texto_nativo
-    class Info(c.Structure):
-        _fields_ = [('size',w.DWORD),('flags',w.DWORD),('active',w.HWND),
-                    ('focus',w.HWND),('capture',w.HWND),('menu',w.HWND),
-                    ('move',w.HWND),('caret',w.HWND),('rect',w.RECT)]
-    info = Info()
-    info.size = c.sizeof(info)
-    if not c.windll.user32.GetGUIThreadInfo(0,c.byref(info)):
+    from foco_windows import ler_foco
+    info = ler_foco()
+    if not info:
         return False
     h=info.focus
     if not h or not info.active or not gui.IsWindowEnabled(h):
@@ -114,14 +110,10 @@ def autos_em_foco(hwnd, pai):
         import win32process
         import ctypes
         from ctypes import wintypes
-        class Info(ctypes.Structure):
-            _fields_ = [('cbSize', wintypes.DWORD), ('flags', wintypes.DWORD),
-                        ('active', wintypes.HWND), ('focus', wintypes.HWND),
-                        ('resto', wintypes.HWND * 4), ('rect', wintypes.RECT)]
-        info = Info()
-        info.cbSize = ctypes.sizeof(info)
+        from foco_windows import ler_foco
         thread = win32process.GetWindowThreadProcessId(hwnd)[0]
-        return bool(thread and ctypes.windll.user32.GetGUIThreadInfo(thread, ctypes.byref(info))
+        info = ler_foco(thread) if thread else None
+        return bool(info
                     and info.active == raiz and info.flags in (0, 1)  # GUITHREADINFO permite somente o cursor piscando
                     and (info.focus == hwnd or (info.focus and w.IsChild(hwnd, info.focus)))
                     and w.GetForegroundWindow() == raiz)

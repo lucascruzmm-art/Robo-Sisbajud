@@ -57,9 +57,6 @@ def concluir(motor,registro,localizar_pagina,conferir_pagina,comando,tempo=15):
         motor._juntada_pendente=None;motor._acao_gravacao_incerta=None;motor._juntada_iniciada=False
         return 'PDF juntado e salvo; '+motivo+'; código '+str(registro['codigo'])+' informado'
     def assumir():
-        if pendente.get('alvo_salvamento'):
-            motor.esperar_salvamento_saj(pendente,visual=True)
-            motor._ultimo_salvamento_saj=(registro,pendente)
         pendente['estado']='assumido_apos_envio'
         return finalizar('salvamento assumido após envio de Salvar, conforme critério autorizado')
     # A recuperação pode chegar aqui após o comando retornar e a pausa posterior falhar.

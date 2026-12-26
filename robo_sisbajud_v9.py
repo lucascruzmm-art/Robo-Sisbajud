@@ -1267,24 +1267,12 @@ class Motor:
             self._fechando_dialogo_pendencias = False
 
     def foco_da_janela(self, ativo):
-        # GetGUIThreadInfo não é exposto por todas as versões do pywin32.
-        import ctypes
-        from ctypes import wintypes
         import win32process
-        class GUITHREADINFO(ctypes.Structure):
-            _fields_ = [('cbSize', wintypes.DWORD), ('flags', wintypes.DWORD),
-                        ('hwndActive', wintypes.HWND), ('hwndFocus', wintypes.HWND),
-                        ('hwndCapture', wintypes.HWND), ('hwndMenuOwner', wintypes.HWND),
-                        ('hwndMoveSize', wintypes.HWND), ('hwndCaret', wintypes.HWND),
-                        ('rcCaret', wintypes.RECT)]
-        info = GUITHREADINFO()
-        info.cbSize = ctypes.sizeof(info)
-        ler_foco = ctypes.windll.user32.GetGUIThreadInfo
-        ler_foco.argtypes = [wintypes.DWORD, ctypes.POINTER(GUITHREADINFO)]
-        ler_foco.restype = wintypes.BOOL
-        if not ler_foco(win32process.GetWindowThreadProcessId(ativo)[0], ctypes.byref(info)):
+        from foco_windows import ler_foco
+        info = ler_foco(win32process.GetWindowThreadProcessId(ativo)[0])
+        if info is None:
             raise RuntimeError('Não foi possível confirmar o foco do diálogo; nenhuma tecla enviada.')
-        return int(info.hwndFocus or 0)
+        return int(info.focus or 0)
 
     def clicar_fechar_dialogo_pendencias(self, dialogo, ativo, pid):
         """Recurso alternativo: só o botão Fechar do diálogo já reconhecido."""
@@ -1446,8 +1434,8 @@ class Motor:
 
         self.verificar()
         self.pg.click(x, y)
+        self._ponto_juntada = (x,y)
         if ej.integrado(self):
-            self._ponto_juntada = (x,y)
             ej.pausa(self,'foco Processo',pausa,lambda: ej.campo((x,y)))
         else:
             self.aguardar(pausa)
@@ -2787,14 +2775,25 @@ class Motor:
             ej.pausa(self,'Home',.5,lambda: ej.campo(ponto,'inicio'))
 
         self.verificar()
-        self.pg.write(
-            digitos(registro['processo']), interval=0.05
-        )
-        if ponto:
-            ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
-                     lambda: ej.campo(ponto,'processo',digitos(registro['processo'])))
+        numero = digitos(registro['processo'])
+        if getattr(self,'_digitando_cnj',False) is True:
+            from entrada_processo import preencher
+            def esperar_edicao(pos):
+                if ponto:
+                    ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
+                             lambda: ej.campo(pos,'processo',numero))
+                else:
+                    self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
+            preencher(self,numero,esperar_edicao)
         else:
-            self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
+            self.pg.write(
+                digitos(registro['processo']), interval=0.05
+            )
+            if ponto:
+                ej.pausa(self,'número do processo',ESPERA_APOS_DIGITAR_PROCESSO,
+                         lambda: ej.campo(ponto,'processo',digitos(registro['processo'])))
+            else:
+                self.aguardar(ESPERA_APOS_DIGITAR_PROCESSO)
 
         marcar('Home e preenchimento')
         self.etapa('carregar processo com Tab')

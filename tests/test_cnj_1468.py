@@ -2,8 +2,14 @@ import unittest
 from unittest.mock import Mock
 from test_digitacao_1463 import motor,m
 import cnj_digitalizacao as c
+from unittest.mock import patch
+import entrada_processo as ep
+
 class Test(unittest.TestCase):
  def setUp(self):
+  self.enterContext(patch.object(ep,'campo',return_value=10))
+  self.enterContext(patch.object(ep,'destino_tab',return_value=True))
+  self.enterContext(patch.object(ep.campos_autos,'texto_nativo',side_effect=lambda h:self.x.pg.write.call_args.args[0]))
   self.x=x=motor(Mock())
   x.acoes_integradas=('juntada',)
   x.log=x.aguardar_fim_aviso=Mock()
@@ -42,4 +48,4 @@ class Test(unittest.TestCase):
  def test_normal(self):
   self.x.carregar_processo(self.r)
   self.x.pg.write.assert_called_once_with('15968304820188260090',interval=.05)
-  self.x.conferir_processo_recuperado.assert_not_called()
+  self.x.conferir_processo_recuperado.assert_called_once_with(self.r,autos=False)

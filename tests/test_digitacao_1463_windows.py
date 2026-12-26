@@ -23,6 +23,12 @@ try:
         assert campo.window_text()=='' and w.GetForegroundWindow()==h
     x=motor(m.TecladoProtegido(pg))
     x.limpar_para_proximo=limpar
+    import entrada_processo as ep
+    from unittest.mock import patch
+    x._ponto_juntada=campo.rectangle().mid_point()
+    x._ponto_juntada=(x._ponto_juntada.x,x._ponto_juntada.y)
+    sim=patch.object(ep.nav,'localizar_pagina',return_value=h)
+    sim.start()
     for numero in ('0000012-34.2025.8.26.0090','0000012-34.2025.8.26.0090','0000013-56.2025.8.26.0090'):
         x.acoes_integradas=('juntada','peticoes')
         x.carregar_processo({'processo':numero})
@@ -39,5 +45,6 @@ try:
     m.observacao.Motor.consultar_processo(x,{'processo':numero})
     assert campo.window_text()=='0000013562025'
 finally:
+    if 'sim' in globals():sim.stop()
     child.terminate()
     child.wait(timeout=10)

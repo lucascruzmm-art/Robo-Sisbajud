@@ -95,19 +95,10 @@ class LeitorEditorWindows:
         return x,y
 
     def foco(self, janela):
-        import ctypes
-        from ctypes import wintypes as t
         import win32process
-        class Info(ctypes.Structure):
-            _fields_ = [('cbSize', t.DWORD), ('flags', t.DWORD),
-                        ('ativo', t.HWND), ('foco', t.HWND), ('captura', t.HWND),
-                        ('menu', t.HWND), ('movendo', t.HWND), ('cursor', t.HWND), ('rc', t.RECT)]
-        info = Info(); info.cbSize = ctypes.sizeof(info)
-        ler = ctypes.windll.user32.GetGUIThreadInfo
-        ler.argtypes = [t.DWORD, ctypes.POINTER(Info)]; ler.restype = t.BOOL
-        if not ler(win32process.GetWindowThreadProcessId(janela)[0], ctypes.byref(info)):
-            return 0
-        return int(info.foco or 0)
+        from foco_windows import ler_foco
+        info = ler_foco(win32process.GetWindowThreadProcessId(janela)[0])
+        return int(info.focus or 0) if info else 0
 
     def ler(self, campo):
         from pywinauto import Desktop
