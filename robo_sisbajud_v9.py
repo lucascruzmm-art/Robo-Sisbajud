@@ -2786,6 +2786,7 @@ class Motor:
 
         marcar('Home e preenchimento')
         self.etapa('carregar processo com Tab')
+        self._inicio_tab = time.monotonic()
         self.tecla(
             'tab', pausa=0 if ponto else ESPERA_APOS_BUSCAR_PROCESSO
         )
