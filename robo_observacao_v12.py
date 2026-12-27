@@ -1497,7 +1497,14 @@ class Motor:
                 digitos(registro['processo'])[:13],
                 interval=0.05,
             )
-            self.aguardar(1)
+            if rapida:
+                import espera_juntada as ej
+                esperado = digitos(registro['processo'])[:13]
+                self.aguardar(.2)
+                ej.pausa(self, 'número no Fluxo', .8, lambda: len(esperado)==13 and
+                         ej.campo(ponto, 'processo', esperado))
+            else:
+                self.aguardar(1)
 
             self.verificar_foco_consulta()
             marcar('preenchimento e foco')

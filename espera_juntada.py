@@ -119,3 +119,51 @@ def autos_em_foco(hwnd, pai):
                     and w.GetForegroundWindow() == raiz)
     except Exception:
         return False
+
+
+def nome_ativo(janela, edit):
+    from foco_windows import ler_foco
+    import win32gui as gui
+    info = ler_foco()
+    return bool(info and info.active == janela.handle == gui.GetForegroundWindow()
+                and info.focus == edit.handle and gui.IsChild(janela.handle, edit.handle)
+                and edit.is_visible() and edit.is_enabled())
+
+
+def tab_recebido(ponto, numero):
+    from foco_windows import ler_foco
+    from campos_autos import texto_nativo
+    import win32gui as gui
+    h = gui.WindowFromPoint(ponto)
+    info = ler_foco()
+    return bool(info and h and info.focus and info.focus != h and numero
+                and gui.GetAncestor(h, 2) == info.active == gui.GetForegroundWindow()
+                and gui.GetAncestor(info.focus, 2) == info.active
+                and gui.IsWindowEnabled(h) and 'EDIT' in gui.GetClassName(h).upper()
+                and ''.join(c for c in (texto_nativo(h) or '') if c.isdigit()) == numero)
+
+
+def estabilizar_barra(motor, alvo, ler):
+    # Duas posições finais iguais e conteúdo idêntico antes de antecipar.
+    anterior = None
+    def pronto():
+        nonlocal anterior
+        dados = ler(alvo.handle)
+        if not dados or dados['limite'] <= 0 or dados['posicao'] != dados['limite']:
+            anterior = None
+            return False
+        r = alvo.rectangle()
+        area = (int(r.left), int(r.top), int(r.right-r.left), int(r.bottom-r.top))
+        if min(area[2:]) <= 0:
+            return False
+        pixels = motor.pg.screenshot(region=area).convert('L')
+        baixo, alto = pixels.getextrema()
+        if alto - baixo < 50:
+            anterior = None
+            return False
+        atual = (dados['limite'], area, pixels.tobytes())
+        igual = anterior == atual
+        anterior = atual
+        return igual
+    motor.aguardar(.25)
+    pausa(motor, 'estabilização da rolagem', .75, pronto)

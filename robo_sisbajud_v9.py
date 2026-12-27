@@ -818,7 +818,8 @@ def _preparar_pdf(janela,arquivo,verificar,aguardar,registrar,antes_abrir=None):
     janela.set_focus()
     from espera_juntada import esperar
     campo.click_input()
-    esperar('foco Nome',1,lambda: campo.has_focus(),verificar,aguardar,registrar)
+    from espera_juntada import nome_ativo
+    esperar('foco Nome',1,lambda: campo.has_focus() or nome_ativo(janela, campo),verificar,aguardar,registrar)
 
     verificar()
     campo.set_edit_text(arquivo.name)
@@ -1447,6 +1448,7 @@ class Motor:
         pausa=INTERVALO,
         regiao=None,
     ):
+        tab = getattr(self, '_inicio_tab', None) if chave == 'importar' else None
         caixa = self.localizar(chave, regiao=regiao)
 
         self.verificar()
@@ -1460,6 +1462,8 @@ class Motor:
                 )
             ),
         )
+        if tab is not None:
+            self.log(f'[Tempo] Tab até clique de importação enviado em {time.monotonic()-tab:.3f}s')
         self.aguardar(pausa)
 
     def tecla(self, tecla, pausa=INTERVALO):
@@ -1983,7 +1987,8 @@ class Motor:
             self.pg.moveTo(*inicio, duration=0.15)
             self.verificar()
             self.pg.dragTo(*fim, duration=0.7, button='left')
-            self.aguardar(1)
+            from espera_juntada import estabilizar_barra
+            estabilizar_barra(self, alvo, ler_barra_vertical)
 
         dados = ler_barra_vertical(alvo.handle)
 
@@ -2791,7 +2796,9 @@ class Motor:
             'tab', pausa=0 if ponto else ESPERA_APOS_BUSCAR_PROCESSO
         )
         if ponto:
-            ej.pausa(self,'resposta após Tab',ESPERA_APOS_BUSCAR_PROCESSO,lambda: ej.campo(ponto,'tab'))
+            ej.pausa(self,'resposta após Tab',ESPERA_APOS_BUSCAR_PROCESSO,lambda: ej.campo(ponto,'tab') or (
+                getattr(self,'acao_atual',None)=='juntada' and
+                ej.tab_recebido(ponto,digitos(registro['processo']))))
 
         marcar('Tab e resposta inicial')
         self.etapa('verificar pendências')

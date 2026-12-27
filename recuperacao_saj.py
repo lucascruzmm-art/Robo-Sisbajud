@@ -240,7 +240,7 @@ def retornar_autos_apos_liberacao(motor,tempo=6):
                 motor.aguardar(min(.1,limite-agora))
                 continue
             pedidos+=1
-            proximo=agora+(.3 if pedidos==1 else .6)
+            proximo=agora+(.2 if pedidos==1 else .4 if pedidos<=3 else .6)
             if not avisou:
                 motor.log('Liberação encerrada; devolver foco aos autos conhecidos antes de Limpar, sem repetir a assinatura.')
                 avisou=True
