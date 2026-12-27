@@ -1,5 +1,6 @@
 """Vigia exclusivamente a janela principal do SAJ durante uma linha do lote."""
 import ctypes
+import ntpath
 from types import SimpleNamespace
 import catalogo_saj
 import json
@@ -50,6 +51,19 @@ def reservar(agora):
         _reinicios.append(agora)
 
 
+def executavel_saj(caminho):
+    return ntpath.basename(caminho).casefold() in ('sajpg5app.exe', 'sajpg5.exe')
+
+
+def destino_valido(exe, destino):
+    exe, destino = (ntpath.normcase(ntpath.normpath(p)) for p in (exe, destino))
+    if not executavel_saj(exe) or not ntpath.isabs(destino):
+        return False
+    return (destino == exe or
+            (ntpath.basename(exe) == 'sajpg5app.exe' and
+             destino == ntpath.join(ntpath.dirname(exe), 'sajpg5.exe')))
+
+
 class Janela:
     def __init__(self):
         import win32api, win32gui, win32process, win32event
@@ -66,14 +80,20 @@ class Janela:
         if not g.GetWindowText(h).lower().startswith('sistema de automação da justiça - primeiro grau'):
             return False
         pid = self.proc.GetWindowThreadProcessId(h)[1]
-        handle = self.api.OpenProcess(0x101000, False, pid)
+        return self.fixar(h, pid)
+
+    def caminho_processo(self, handle):
         buf = ctypes.create_unicode_buffer(32768)
         n = ctypes.c_ulong(len(buf))
         if not ctypes.windll.kernel32.QueryFullProcessImageNameW(
                 ctypes.c_void_p(int(handle)), 0, buf, ctypes.byref(n)):
-            return False
-        exe = os.path.normcase(buf.value)
-        if os.path.basename(exe) != 'sajpg5.exe':
+            raise RuntimeError('Windows não informou o caminho do executável do SAJ')
+        return os.path.normcase(buf.value)
+
+    def fixar(self, h, pid):
+        handle = self.api.OpenProcess(0x101000, False, pid)
+        exe = self.caminho_processo(handle)
+        if not executavel_saj(exe) or self.proc.GetWindowThreadProcessId(h)[1] != pid:
             return False
         self.h, self.pid, self.handle, self.exe = h, pid, handle, exe
         return True
@@ -104,8 +124,13 @@ class Janela:
             for pasta in (16, 25):
                 caminho = Path(shell.SHGetFolderPath(0, pasta, 0, 0))/'Sajpg5.lnk'
                 if caminho.is_file():
-                    destino = Dispatch('WScript.Shell').CreateShortcut(str(caminho)).TargetPath
-                    if os.path.normcase(os.path.expandvars(destino)) == self.exe:
+                    link = Dispatch('WScript.Shell').CreateShortcut(str(caminho))
+                    destino = os.path.realpath(os.path.expandvars(link.TargetPath))
+                    if os.path.isfile(destino) and destino_valido(os.path.realpath(self.exe), destino):
+                        atual = (str(caminho), destino, link.Arguments, link.WorkingDirectory)
+                        if getattr(self, 'atalho_validado', atual) != atual:
+                            raise RuntimeError('Atalho do SAJ mudou durante a recuperação')
+                        self.atalho_validado = atual
                         return str(caminho)
                     break
             raise RuntimeError('Atalho Sajpg5 ausente ou destino diferente do SAJ ativo')
@@ -123,15 +148,10 @@ class Janela:
                 or not catalogo_saj.candidato(g.GetWindowText(dialogo.hwnd))
                 or self.proc.GetWindowThreadProcessId(dialogo.hwnd)[1] != dialogo.pid):
             raise RuntimeError('Diálogo mudou antes da recuperação')
-        if not self.h:
-            candidatas = []
-            def buscar(h, _):
-                if (g.IsWindowVisible(h) and self.proc.GetWindowThreadProcessId(h)[1] == dialogo.pid
-                        and g.GetWindowText(h).lower().startswith('sistema de automação da justiça - primeiro grau')):
-                    candidatas.append(h)
-            g.EnumWindows(buscar, None)
-            if len(candidatas) != 1 or not self.localizar(candidatas[0]):
-                raise RuntimeError('Janela principal do SAJ não identificada')
+        # Diálogo modal pode ocultar a moldura principal. Fixar a instância
+        # pelo HWND do próprio erro e pelo handle do processo que o criou.
+        if not self.h and not self.fixar(dialogo.hwnd, dialogo.pid):
+            raise RuntimeError('O processo da janela de erro não é Sajpg5App.exe ou Sajpg5.exe')
         self.validar()
         if self.pid != dialogo.pid:
             raise RuntimeError('A instância do erro difere da instância monitorada')
@@ -248,6 +268,7 @@ class Vigia:
                 raise RuntimeError('Erro sem autorização para encerramento direto')
             self.j.vincular(dialogo)
         self.j.atalho()
+        self.motor.log(f'Instância SAJ validada. PID {self.j.pid}, executável {ntpath.basename(str(self.j.exe))}.')
         self.registrar()
         if self.incidente:
             self.j.vincular(dialogo)
@@ -315,13 +336,15 @@ class Vigia:
 
     def reabrir(self):
         self.motor.log('Reabrindo SAJ pelo atalho validado.')
+        anteriores = set(self.j.proc.EnumProcesses())
         self.j.abrir()
         nova = Janela()
         anterior = None
         for _ in range(180):
             if self.motor.parar.wait(1):
                 return False
-            if nova.localizar() and nova.exe == self.j.exe and not nova.travada():
+            if (nova.localizar() and nova.pid not in anteriores and nova.exe == self.j.exe
+                    and not nova.travada()):
                 if anterior == (nova.h, nova.pid):
                     self.motor.log("Nova janela do SAJ confirmada.")
                     return True
