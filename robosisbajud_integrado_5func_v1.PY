@@ -1036,6 +1036,10 @@ class BloqueioLiberacao(RuntimeError):
     pass
 
 
+class LeituraInconclusiva(BloqueioLiberacao):
+    pass
+
+
 class RecuperacaoBloqueada(principal.ParadaSolicitada):
     """Interrompe a recuperação sem converter o erro original em parada manual."""
 
@@ -1485,6 +1489,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
         if pagina is None:raise RuntimeError('Digitalização não identificada antes de importar; PDF não enviado.')
         navegacao.conferir_pagina(self,pagina)
+        if getattr(self,'_inicio_tab',None):
+            self.log(f'[Tempo] Tab até preparar importação em {time.monotonic()-self._inicio_tab:.3f}s')
         self._juntada_pendente=dict(pagina=pagina,processo=registro['processo'],pdf=registro['pdf'],importado=False,salvar_enviado=False)
         self._juntada_iniciada=True
         self.clicar('importar', pausa=.5)
@@ -1639,6 +1645,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         navegacao.conferir_pagina(self,pagina)
 
     def _consultar_numero(self, registro):
+        self._pagina_antecipada=None
+        self._inicio_tab=None
         # Toda digitação nestas páginas exige confirmação de campo vazio.
         if getattr(self, 'tela_atual', None) in ('digitalizacao', 'autos'):
             self.limpar_para_proximo()
@@ -2441,7 +2449,52 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._arvore_pendente = False
         return painel
 
+    def pendencias_juntada(self, tempo):
+        import conferencia_documentos as cd
+        inicio=time.monotonic()
+        buscar=super().localizar
+        aviso=buscar('pendencias',tempo=.5,opcional=True)
+        if aviso is not None:
+            return aviso
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina:
+            botao=buscar('importar',tempo=0,opcional=True)
+            if cd.botao_disponivel(self,pagina,botao):
+                navegacao.conferir_pagina(self,pagina)
+                self._pagina_antecipada=pagina
+                self.log('Digitalização disponível após busca curta de pendências.')
+                return None
+        self.log('Digitalização ainda sem confirmação. Manter janela de espera original.')
+        return buscar('pendencias',tempo=max(0,tempo-(time.monotonic()-inicio)),opcional=True)
+
     def localizar(self, chave, tempo=20, opcional=False, regiao=None):
+        if (chave=='pendencias' and opcional and tempo==TEMPO_BUSCA_PENDENCIAS_INTEGRADO
+                and getattr(self,'fase',None)=='verificar pendências'
+                and getattr(self,'acao_atual',None)=='juntada'
+                and getattr(self,'tela_atual',None)=='digitalizacao'
+                and getattr(self,'registro_corrente',None)
+                and not getattr(self,'_exigir_reconferencia',False)
+                and 'transicao' not in getattr(self,'acoes_integradas',())):
+            return self.pendencias_juntada(tempo)
+        if chave=='importar' and not opcional and getattr(self,'_inicio_tab',None):
+            import conferencia_documentos as cd
+            caixa=super().localizar(chave,tempo=tempo,opcional=False,regiao=regiao)
+            pagina=getattr(self,'_pagina_antecipada',None)
+            if pagina:
+                if (super().localizar('pendencias',tempo=0,opcional=True) is not None
+                        or navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')!=pagina
+                        or not cd.botao_disponivel(self,pagina,caixa)):
+                    # O clique ainda não ocorreu. Não criar uma juntada incerta.
+                    pendente=getattr(self,'_juntada_pendente',None)
+                    if pendente and not pendente['importado'] and not pendente['salvar_enviado']:
+                        self._juntada_pendente=None
+                        self._juntada_iniciada=False
+                    raise RuntimeError('Pendência ou mudança de tela antes de importar. Clique cancelado.')
+                navegacao.conferir_pagina(self,pagina)
+                self._pagina_antecipada=None
+            self.log(f'[Tempo] Tab até botão de importação localizado em {time.monotonic()-self._inicio_tab:.3f}s')
+            self._inicio_tab=None
+            return caixa
         if chave=='sigilo_lista':
             caixa = self.cabecalho_pela_arvore()
             if caixa is not None:
@@ -3542,14 +3595,28 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(min(.25, max(0, limite - time.monotonic())))
         raise RuntimeError('A árvore não ficou disponível após F5. A etapa da decisão não foi iniciada; retiradas salvas foram mantidas.')
 
+    def confirmar_ausencia_documental(self,painel,regiao):
+        import conferencia_documentos as cd
+        try:
+            return cd.conferir(self,painel,regiao,principal.carregar_referencia,principal.ler_barra_vertical)
+        except cd.Inconclusivo as exc:
+            raise LeituraInconclusiva('Conferência de sigilo inconclusiva. '+str(exc)) from exc
+
     def ha_pecas_sigilosas(self):
+        self.sem_pecas_sigilosas=False
         self.etapa('conferir se o grupo Peças sigilosas existe no processo')
         painel = self.arrastar_documentos_ate_fim()
         regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
         grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
         if grupo is None:
+            resultado=self.confirmar_ausencia_documental(painel,regiao)
+            if resultado is True:
+                self.log('Grupo sigiloso identificado na segunda leitura.')
+                return True
+            if resultado is not False:
+                raise LeituraInconclusiva('Ausência de sigilo inconclusiva.')
             self.sem_pecas_sigilosas=True
-            self.log('Grupo Peças sigilosas ausente no fim da árvore. Dispensar Cadastro e cadeado; seguir para a próxima ação.')
+            self.log('Grupo Peças sigilosas ausente no fim da árvore após segunda leitura visual.')
             return False
         if not self.saj_disponivel(grupo):
             raise RuntimeError('Peças sigilosas foi localizado, mas os autos não estão disponíveis; não foi declarada ausência de sigilo.')
@@ -3768,6 +3835,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
         def rodar(acao, funcao):
             if acao not in acoes:return
+            if contexto.get('bloqueio_sigilo') and acao not in self.concluidas:
+                self._falhas_funcoes.add(acao)
+                self.registrar_resultado_funcao(registro,acao,'Não concluído',contexto['bloqueio_sigilo'])
+                return False
             if contexto.get('numero_inexistente') and acao not in self.concluidas:
                 detalhe='Processo não identificado de forma única após duas consultas. Etapa não executada.'
                 self._falhas_funcoes.add(acao)
@@ -3828,6 +3899,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
                         self.log(detalhe)
                         return False
+                    if isinstance(exc,LeituraInconclusiva):
+                        contexto['bloqueio_sigilo']=str(exc)
                     contexto['recuperar']=not isinstance(exc,BloqueioLiberacao)
                     self.monitorar_pendencias=False
                     if acao=='observacao' and 'SPFORM' in str(exc).upper():

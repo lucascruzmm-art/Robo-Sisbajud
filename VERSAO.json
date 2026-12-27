@@ -1,7 +1,7 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.84",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.88",
   "data": "2026-12-27",
-  "revisao": "espera_adaptativa_saj",
+  "revisao": "segunda_leitura_visual",
   "situacao": "atualizacao_solicitada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
