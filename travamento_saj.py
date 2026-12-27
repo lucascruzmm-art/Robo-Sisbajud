@@ -1,5 +1,6 @@
 """Vigia exclusivamente a janela principal do SAJ durante uma linha do lote."""
 import ctypes
+from types import SimpleNamespace
 import catalogo_saj
 import json
 import os
@@ -20,24 +21,13 @@ class Recuperado(RuntimeError):
     saj_reiniciado = True
 
 
+def monitor_ativo():
+    return getattr(_local, 'vigia', None) is not None
+
+
 def verificar_catalogo(leitor, janela):
     v = getattr(_local, 'vigia', None)
-    if not v or v.motor.parar.is_set():
-        return
-    def visual():
-        if leitor.motor is not v.motor:
-            return ''
-        import win32gui
-        if win32gui.GetForegroundWindow() != janela.hwnd:
-            return ''
-        return v.motor.ler_erro_visual(janela.retangulo)
-    try:
-        codigo = catalogo_saj.avaliar(janela, visual)
-    except Exception as exc:
-        v.motor.log('Catálogo SAJ: leitura visual indisponível. '+str(exc))
-        return
-    if codigo:
-        v.incidente = codigo, leitor, janela
+    if v and v.identificar(janela, leitor):
         raise InterromperLinha()
 
 
@@ -146,10 +136,25 @@ class Janela:
         if self.pid != dialogo.pid:
             raise RuntimeError('A instância do erro difere da instância monitorada')
 
-    def confirmar_catalogo(self):
-        self.validar()
-        if not self.gui.IsWindowEnabled(self.h):
-            raise RuntimeError('Há outro diálogo aberto no SAJ')
+    def erro_ativo(self):
+        g = self.gui
+        h = g.GetForegroundWindow()
+        if not h or not g.IsWindowVisible(h):
+            return None
+        titulo = g.GetWindowText(h)
+        if not catalogo_saj.candidato(titulo):
+            return None
+        pid = self.proc.GetWindowThreadProcessId(h)[1]
+        if self.h and pid != self.pid:
+            return None
+        textos = []
+        def ler(filho, _):
+            if g.IsWindowVisible(filho) and not any(c in g.GetClassName(filho).upper()
+                    for c in ('EDIT','MEMO','RICH','PASSWORD')):
+                textos.append(g.GetWindowText(filho))
+        g.EnumChildWindows(h, ler, None)
+        return SimpleNamespace(hwnd=h, pid=pid, titulo=titulo, texto=' '.join(textos),
+                               retangulo=g.GetWindowRect(h), pertence_saj=True, modal=True)
 
     def fechar(self):
         self.gui.PostMessage(self.h, 16, 0, 0)
@@ -170,8 +175,41 @@ class Vigia:
         self.ocupado = threading.Event()
         self.abandonar = self.fechado = False
         self.incidente = None
+        self.trava = threading.Lock()
         self.erro = ''
         self.desde = None
+
+    def identificar(self, janela, leitor=None):
+        with self.trava:
+            if self.incidente:
+                return True
+            if self.parar() or self.abandonar:
+                return False
+            def visual():
+                if self.j.gui.GetForegroundWindow() != janela.hwnd:
+                    return ''
+                self.motor.log('Catálogo SAJ: conferindo descrição por OCR local.')
+                return self.motor.ler_erro_visual(janela.retangulo)
+            try:
+                codigo = catalogo_saj.avaliar(janela, visual)
+            except Exception as exc:
+                self.motor.log('Leitura do catálogo indisponível. '+str(exc))
+                return False
+            if codigo != 'SAJ-001' or self.parar():
+                return False
+            self.incidente = codigo, leitor, janela
+            self.ocupado.set()
+            self.motor.log('SAJ-001 detectado. Comandos suspensos.')
+            return True
+
+    def sondar(self):
+        try:
+            janela = self.j.erro_ativo()
+            if janela and self.identificar(janela):
+                return True
+        except Exception as exc:
+            self.motor.log('Falha ao examinar diálogo do SAJ. '+str(exc))
+        return bool(self.incidente)
 
     def parar(self):
         return self.fim.is_set() or self.motor.parar.is_set()
@@ -205,39 +243,35 @@ class Vigia:
 
     def reiniciar(self, agora):
         if self.incidente:
-            codigo, leitor, dialogo = self.incidente
+            codigo, _, dialogo = self.incidente
+            if codigo != 'SAJ-001':
+                raise RuntimeError('Erro sem autorização para encerramento direto')
             self.j.vincular(dialogo)
         self.j.atalho()
         self.registrar()
         if self.incidente:
-            botoes = [b for b in dialogo.botoes if b.habilitado and b.texto.replace('&','').strip().upper() == 'OK']
-            if len(botoes) != 1:
-                raise RuntimeError('Não há um único botão OK habilitado')
             self.j.vincular(dialogo)
             if self.parar():
                 return
             reservar(agora)
-            if not leitor.dispensar(dialogo, botoes[0]):
-                raise RuntimeError('Não foi possível confirmar o OK do erro')
+            self.motor.log('SAJ-001. Encerramento forçado direto do PID '+str(self.j.pid))
+            if self.parar():
+                return
+            self.j.forcar()
             for _ in range(50):
                 if self.parar():
                     return
                 if self.j.saiu():
                     self.fechado = True
+                    self.motor.log('SAJ-001. Encerramento confirmado.')
                     return
-                if not self.j.gui.IsWindowVisible(dialogo.hwnd) and self.j.gui.IsWindowEnabled(self.j.h):
-                    break
-                self.fim.wait(.1)
-            else:
-                raise RuntimeError('A janela de erro não fechou após OK')
-            self.j.confirmar_catalogo()
-        else:
-            self.j.confirmar()
+                self.fim.wait(.2)
+            raise RuntimeError('Encerramento do SAJ não confirmado')
+        self.j.confirmar()
         if self.parar():
             return
-        if not self.incidente:
-            reservar(agora)
-        self.motor.log((codigo if self.incidente else 'SAJ travado por 180 s')+'. Solicitando fechamento.')
+        reservar(agora)
+        self.motor.log('SAJ travado por 180 s. Solicitando fechamento.')
         if self.parar():
             return
         self.j.fechar()
@@ -250,10 +284,7 @@ class Vigia:
                     return
                 self.fim.wait(.2)
             if tentativa == 0 and not self.j.saiu():
-                if self.incidente:
-                    self.j.confirmar_catalogo()
-                else:
-                    self.j.confirmar()
+                self.j.confirmar()
                 if self.parar():
                     return
                 self.motor.log('Encerrando somente o SAJ travado, PID '+str(self.j.pid))
@@ -264,18 +295,26 @@ class Vigia:
 
     def executar(self):
         try:
+            proxima = 0
             while not self.parar():
-                if self.j.h or self.j.localizar():
-                    self.observar(time.monotonic())
+                if self.incidente or self.sondar():
+                    self.abandonar = True
+                    self.reiniciar(time.monotonic())
+                    break
+                agora = time.monotonic()
+                if agora >= proxima and (self.j.h or self.j.localizar()):
+                    self.observar(agora)
                     if self.abandonar:
                         break
-                self.fim.wait(5 if self.j.h else 1)
+                    proxima = agora + 5
+                self.fim.wait(.5)
         except Exception as exc:
             self.erro = str(exc)
             self.abandonar = self.ocupado.is_set()
             self.motor.log('Monitor de travamento SAJ indisponível nesta linha. '+self.erro)
 
     def reabrir(self):
+        self.motor.log('Reabrindo SAJ pelo atalho validado.')
         self.j.abrir()
         nova = Janela()
         anterior = None
@@ -284,6 +323,7 @@ class Vigia:
                 return False
             if nova.localizar() and nova.exe == self.j.exe and not nova.travada():
                 if anterior == (nova.h, nova.pid):
+                    self.motor.log("Nova janela do SAJ confirmada.")
                     return True
                 anterior = nova.h, nova.pid
             else:
@@ -296,16 +336,19 @@ def proteger(motor, registro, acoes, executar, parada):
         return executar(registro, acoes)
     v = Vigia(motor, registro, Janela())
     t = threading.Thread(target=v.executar, daemon=True)
+    v.sondar()
     t.start()
     _local.vigia = v
     try:
         try:
+            if v.incidente:
+                raise InterromperLinha()
             resultado = executar(registro, acoes)
             conferir()
         except InterromperLinha:
             pass
         except Exception:
-            if not v.ocupado.is_set():
+            if not v.incidente and not v.ocupado.is_set():
                 raise
             try:
                 conferir()
@@ -315,7 +358,7 @@ def proteger(motor, registro, acoes, executar, parada):
                 raise
     finally:
         _local.vigia = None
-        if not v.abandonar:
+        if not v.abandonar and not v.incidente:
             v.fim.set()
         t.join()
     if v.incidente and not v.abandonar and not motor.parar.is_set():

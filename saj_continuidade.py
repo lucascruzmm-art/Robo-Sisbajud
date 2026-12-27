@@ -192,6 +192,11 @@ class LeitorWindows:
             return None  # A moldura principal conhecida não é um diálogo inesperado.
         # Mesmo antes da primeira pesquisa, a moldura do SAJ não é modal.
         titulo_ativo=normalizar(w.GetWindowText(ativo))
+        # Antes da primeira linha, preservar o diálogo para o monitor do lote.
+        if (catalogo_saj.candidato(titulo_ativo) and not travamento_saj.monitor_ativo()
+                and getattr(self.motor, 'acoes_integradas', None)
+                and getattr(self.motor, 'registro_corrente', None) is None):
+            return None
         if ('SISTEMA DE AUTOMACAO DA JUSTICA' in titulo_ativo or titulo_ativo.startswith('SAJPG')):
             if (w.GetAncestor(ativo,2) or ativo)==ativo and w.IsWindowEnabled(ativo):
                 return None

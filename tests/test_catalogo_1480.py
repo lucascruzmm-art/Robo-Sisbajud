@@ -14,7 +14,7 @@ class Catalogo(unittest.TestCase):
                         'Descrição do erro:\nVariant or safe array index out of bounds.',
                         [Botao(1,'Visualizar relatório',False), Botao(2,'&OK')])
         self.j = Mock()
-        self.j.gui.IsWindowVisible.return_value = False
+        self.j.erro_ativo.return_value = None
         self.j.saiu.return_value = False
         self.m = Mock(parar=Event(), fase='consulta', concluidas=['juntada'], acao_atual='sigilo')
         self.v = tr.Vigia(self.m, {}, self.j)
@@ -41,28 +41,56 @@ class Catalogo(unittest.TestCase):
         self.d.titulo='Informação'
         self.assertIsNone(cat.avaliar(self.d,None))
 
-    def test_fechamento(self):
-        self.j.fechar.side_effect=lambda:setattr(self.j.saiu,'return_value',True)
-        self.v.reiniciar(0)
-        self.v.registrar.assert_called_once()
-        self.leitor.dispensar.assert_called_once_with(self.d,self.d.botoes[1])
-        self.j.fechar.assert_called_once()
-        self.j.forcar.assert_not_called()
-        self.assertTrue(self.v.fechado)
-
-    def test_forcar(self):
+    def test_aviso_persistente_sem_ok(self):
+        self.d.botoes = []
         self.j.forcar.side_effect=lambda:setattr(self.j.saiu,'return_value',True)
         self.v.reiniciar(0)
-        self.assertTrue(self.v.fechado)
-        self.j.forcar.assert_called_once()
-        self.assertEqual(self.j.confirmar_catalogo.call_count,2)
-
-    def test_segundo_ok(self):
-        self.d.botoes.append(Botao(3,'OK'))
-        with self.assertRaises(RuntimeError):
-            self.v.reiniciar(0)
+        self.v.registrar.assert_called_once()
         self.leitor.dispensar.assert_not_called()
         self.j.fechar.assert_not_called()
+        self.j.forcar.assert_called_once()
+        self.assertTrue(self.v.fechado)
+
+    def test_sem_confirmar_saida(self):
+        with self.assertRaises(RuntimeError):
+            self.v.reiniciar(0)
+        self.assertFalse(self.v.fechado)
+        self.j.abrir.assert_not_called()
+
+    def test_outra_regra(self):
+        self.v.incidente = ('SAJ-002',self.leitor,self.d)
+        with self.assertRaises(RuntimeError):
+            self.v.reiniciar(0)
+        self.j.forcar.assert_not_called()
+
+    def test_vigia_independente(self):
+        self.v.incidente = None
+        self.j.erro_ativo.return_value = self.d
+        self.j.forcar.side_effect=lambda:setattr(self.j.saiu,'return_value',True)
+        self.v.executar()
+        self.assertTrue(self.v.fechado)
+        self.j.travada.assert_not_called()
+        self.j.fechar.assert_not_called()
+        self.j.forcar.assert_called_once()
+
+    def test_primeira_linha(self):
+        self.v.incidente = None
+        self.v.reabrir = Mock(return_value=True)
+        self.j.erro_ativo.return_value = self.d
+        self.j.forcar.side_effect=lambda:setattr(self.j.saiu,'return_value',True)
+        executar = Mock()
+        with patch.object(tr,'os') as sistema, patch.object(tr,'Janela'), patch.object(tr,'Vigia',return_value=self.v):
+            sistema.name='nt'
+            with self.assertRaises(tr.Recuperado):
+                tr.proteger(self.m, {'_iid_lote':1}, ['sigilo'], executar, Exception)
+        self.j.forcar.assert_called_once()
+        self.v.reabrir.assert_called_once()
+        executar.assert_not_called()
+
+    def test_emergencia(self):
+        self.v.registrar.side_effect=self.m.parar.set
+        self.v.reiniciar(0)
+        self.j.forcar.assert_not_called()
 
     def test_mudou(self):
         self.j.vincular.side_effect=[None,RuntimeError()]
@@ -71,10 +99,6 @@ class Catalogo(unittest.TestCase):
         self.leitor.dispensar.assert_not_called()
         self.j.fechar.assert_not_called()
 
-    def test_dialogo_persistiu(self):
-        self.j.gui.IsWindowVisible.return_value=True
-        with self.assertRaises(RuntimeError):
-            self.v.reiniciar(0)
         self.j.forcar.assert_not_called()
 
     def test_limite(self):
@@ -83,11 +107,13 @@ class Catalogo(unittest.TestCase):
             self.v.reiniciar(3)
         self.leitor.dispensar.assert_not_called()
 
+        self.j.forcar.assert_not_called()
+
     def test_lote(self):
         self.v.incidente=None
         self.v.executar=Mock()
         self.v.reabrir=Mock(return_value=True)
-        self.j.fechar.side_effect=lambda:setattr(self.j.saiu,'return_value',True)
+        self.j.forcar.side_effect=lambda:setattr(self.j.saiu,'return_value',True)
         def executar(*args):
             tr.verificar_catalogo(self.leitor,self.d)
             self.fail('Ação continuou')
