@@ -1,4 +1,5 @@
 import ast
+import travamento_saj
 import importlib.util
 import sys
 import re
@@ -81,9 +82,12 @@ class TecladoProtegido:
         self.controles_pressionados = set()
 
     def __getattr__(self, nome):
+        if nome in ('click','doubleClick','press','write','typewrite','moveTo','scroll'):
+            travamento_saj.conferir()
         return getattr(self.original, nome)
 
     def conferir(self, teclas):
+        travamento_saj.conferir()
         nomes = {str(t).lower() for t in teclas}
         controles = {'ctrl', 'control', 'ctrlleft', 'ctrlright'}
         if 'a' in nomes and (nomes.intersection(controles) or self.controles_pressionados):
@@ -284,6 +288,7 @@ class ObservadorIntegrado(editor_observacao.EditorConferido, consulta_fluxo.Cons
 
 
     def verificar(self):
+        travamento_saj.conferir()
         super().verificar()
         if getattr(self.integrador, '_limite_recuperacao', None) is not None:
             self.integrador.conferir_prazo_recuperacao()
@@ -634,6 +639,7 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         self._salvar_por_envio = True
 
     def verificar(self):
+        travamento_saj.conferir()
         super().verificar()
         if getattr(self.integrador, '_limite_recuperacao', None) is not None:
             self.integrador.conferir_prazo_recuperacao()
@@ -1098,6 +1104,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             motor.verificar = verificar
 
     def conferir_continuidade(self):
+        travamento_saj.conferir()
         inicio = time.perf_counter()
         try:
             return self._conferir_continuidade()
@@ -1536,6 +1543,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return True
 
     def verificar(self):
+        travamento_saj.conferir()
         super().verificar()
         self.conferir_prazo_recuperacao()
         self.conferir_continuidade()
@@ -3650,6 +3658,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.registrar_resultado_funcao(registro,acao,'Concluído',texto_resumo_acao(acao,self.resumos_acoes.get(acao,{})))
 
     def processo(self, registro, acoes):
+        return travamento_saj.proteger(self, registro, acoes, self._processo_vigiado, principal.ParadaSolicitada)
+
+    def _processo_vigiado(self, registro, acoes):
         self.resumos_acoes = {a: dict(r) for a, r in registro.get('_retomada_resumos', {}).items()}
         self.registro_corrente = registro
         self._segundos_supervisao = 0.

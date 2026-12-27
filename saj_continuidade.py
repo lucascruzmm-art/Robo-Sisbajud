@@ -248,7 +248,8 @@ class Supervisor:
     def __init__(self, motor, pasta, leitor=None, relogio=time.monotonic):
         self.motor, self.pasta = motor, Path(pasta)
         self.leitor = leitor or LeitorWindows(motor)
-        self.agora = relogio
+        self.espera_travamento = 0.0
+        self.agora = lambda: relogio() - self.espera_travamento
         self.prazos = []
         self.ocupado = False
         self.ultima_leitura = -1.

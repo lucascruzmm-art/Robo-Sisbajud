@@ -3040,7 +3040,7 @@ class Motor:
                     )
                 else:
                     erro_linha = True
-                    precisa_recuperar = True
+                    precisa_recuperar = not getattr(exc, "saj_reiniciado", False)
                     motivo = (
                         ' '.join(str(exc).split())
                         or type(exc).__name__
