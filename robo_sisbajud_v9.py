@@ -1983,10 +1983,14 @@ class Motor:
                     'da área visível da tela.'
                 )
 
+            self.log(f"[Rolagem] Posição {dados['posicao']} de {dados['limite']} antes do arraste.")
             self.etapa('arrastar a barra de documentos até o fim')
             self.pg.moveTo(*inicio, duration=0.15)
             self.verificar()
-            self.pg.dragTo(*fim, duration=0.7, button='left')
+            # O trecho final mantém o botão pressionado no destino antes de soltar.
+            from conferencia_documentos import desacelerar
+            self.pg.dragTo(*fim, duration=.82, tween=desacelerar, button='left')
+            self._ultimo_arraste_saj = time.monotonic()
             from espera_juntada import estabilizar_barra
             estabilizar_barra(self, alvo, ler_barra_vertical)
 

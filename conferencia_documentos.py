@@ -65,6 +65,9 @@ def conferir(motor, painel, regiao, carregar, ler_barra):
         h=alvo[0]
         if w.GetWindowLong(h,-16)&0x00200000:
             dados=ler_barra(h)
+            if dados and dados['posicao'] < dados['limite'] and getattr(motor, '_alvo_rolagem', None) is not None:
+                motor.log(f"[Rolagem] Rebote durante a leitura. Posição {dados['posicao']} de {dados['limite']}.")
+                raise Rebote()
             if not dados or not (dados['sem_rolagem'] or dados['posicao']>=dados['limite']):
                 raise Inconclusivo('Fim da árvore não confirmado.')
         return h
@@ -87,6 +90,8 @@ def conferir(motor, painel, regiao, carregar, ler_barra):
         try:
             resultado=classificar(atual,carregar,motor.ler_painel_juntada,motor.log)
         except Inconclusivo as exc:
+            if fim()!=hwnd:
+                raise Inconclusivo("Árvore substituída durante a leitura.")
             motor.log(f'[Sigilo] Releitura após {intervalo:.2f}s. {exc}')
             if intervalo==.55:
                 raise
@@ -107,3 +112,39 @@ def botao_disponivel(motor, pagina, caixa):
     alvo=w.WindowFromPoint(ponto)
     return bool(alvo and w.IsChild(pagina,alvo) and w.IsWindowEnabled(alvo)
                 and w.IsWindowVisible(alvo) and w.IsWindowEnabled(pagina))
+
+
+class Rebote(RuntimeError):
+    """A leitura da lista perdeu validade antes de uma ação."""
+
+
+def desacelerar(fracao):
+    return 1 - (1 - min(1., fracao / .84)) ** 2
+
+
+def validar_posicao(motor, alvo, ler_barra):
+    import time
+    import win32gui as w
+    # Contar a estabilização já realizada dentro da janela de um segundo.
+    instante = getattr(motor, '_ultimo_arraste_saj', None)
+    if instante is not None:
+        restante = instante + 1.0 - time.monotonic()
+        if restante > 0:
+            motor.aguardar(restante)
+        motor._ultimo_arraste_saj = None
+    motor.verificar()
+    if motor.identificar_arvore_superior_agora() != alvo:
+        raise Inconclusivo('Árvore superior mudou durante a conferência.')
+    h = alvo[0]
+    if not w.GetWindowLong(h, -16) & 0x00200000:
+        return
+    dados = ler_barra(h)
+    if not dados:
+        raise Inconclusivo('Posição da barra superior indisponível.')
+    pos, fim = dados['posicao'], dados['limite']
+    if pos > fim or pos < dados.get('minimo', 0):
+        raise Inconclusivo('Posição da barra fora dos limites.')
+    if pos < fim:
+        motor.log(f'[Rolagem] Rebote detectado. Posição {pos} de {fim}.')
+        raise Rebote()
+    motor.log(f'[Rolagem] Posição {pos} de {fim} confirmada.')

@@ -2079,6 +2079,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if regiao is None:
             return 'sem peças ag. liberação'
 
+        # Após selecionar, jamais refazer a seleção ou assinar se a árvore mudou.
+        import conferencia_documentos as cd
+        try:
+            self.conferir_fim_atual()
+        except cd.Rebote as exc:
+            raise LeituraInconclusiva('Rebote após seleção. Liberação bloqueada.') from exc
         self.etapa('clicar no botão de liberação')
         self.clicar('liberar', pausa=1, regiao=regiao)
 
@@ -2149,9 +2155,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def tratar_sigilo(self):
         self.decisao_pendente = True
         self.etapa('localizar a decisão sigilosa e confirmar o cadeado ativo')
-        painel = self.arrastar_documentos_ate_fim()
-        regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
-        grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
+        def procurar(painel):
+            regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
+            grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
+            return painel,regiao,grupo
+        painel,regiao,grupo = self.ler_no_fim(procurar)
         if grupo is None or self.confirmar_grupo_sem_decisao(grupo):
             self.decisao_pendente = False
             self.log('Sem decisão no grupo Peças sigilosas.')
@@ -2443,11 +2451,40 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return achado
 
     def arrastar_documentos_ate_fim(self):
-        self.preparar_foco_arvore()
+        alvo = self.preparar_foco_arvore()
         self._arvore_pendente = True
+        self._ultimo_arraste_saj = None
         painel = super().arrastar_documentos_ate_fim()
         self._arvore_pendente = False
+        self._alvo_rolagem = (alvo[0], tuple(painel))
         return painel
+
+    def conferir_fim_atual(self):
+        import conferencia_documentos as cd
+        alvo = getattr(self, '_alvo_rolagem', None)
+        if alvo is None:
+            return
+        try:
+            cd.validar_posicao(self, alvo, principal.ler_barra_vertical)
+        except cd.Inconclusivo as exc:
+            raise LeituraInconclusiva(str(exc)) from exc
+
+    def ler_no_fim(self, leitura):
+        import conferencia_documentos as cd
+        for tentativa in range(3):
+            self._alvo_rolagem = None
+            painel = self.arrastar_documentos_ate_fim()
+            try:
+                self.conferir_fim_atual()
+                resultado = leitura(painel)
+                self.conferir_fim_atual()
+                return resultado
+            except cd.Rebote:
+                self.sem_pecas_sigilosas = False
+                if tentativa == 2:
+                    raise LeituraInconclusiva('Rebote persistente. Fim da árvore não confirmado.')
+                self.log('[Rolagem] Descartar leitura e reposicionar a árvore superior.')
+        raise LeituraInconclusiva('Fim da árvore não confirmado.')
 
     def pendencias_juntada(self, tempo):
         import conferencia_documentos as cd
@@ -3675,7 +3712,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def ha_pecas_sigilosas(self):
         self.sem_pecas_sigilosas=False
         self.etapa('conferir se o grupo Peças sigilosas existe no processo')
-        painel = self.arrastar_documentos_ate_fim()
+        return self.ler_no_fim(self._ler_sigilo_no_painel)
+
+    def _ler_sigilo_no_painel(self,painel):
         regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
         grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
         if grupo is None:
@@ -3858,6 +3897,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         acoes = normalizar_acoes(acoes)
         # Resultado anterior é apresentação; só checkpoints confirmados autorizam retomada.
         registro['_resultados_funcoes']={}
+        self._alvo_rolagem = None
         self.sem_pecas_sigilosas = False
         self._liberacao_concluida_aguarda_limpeza=False
         self.decisao_pendente = False
