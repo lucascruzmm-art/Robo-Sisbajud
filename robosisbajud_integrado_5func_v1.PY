@@ -2467,7 +2467,39 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.log('Digitalização ainda sem confirmação. Manter janela de espera original.')
         return buscar('pendencias',tempo=max(0,tempo-(time.monotonic()-inicio)),opcional=True)
 
+    def pendencias_reconsulta(self, pagina, tempo):
+        inicio=time.monotonic()
+        buscar=super().localizar
+        aviso=buscar('pendencias',tempo=.5,opcional=True)
+        if aviso is not None:
+            return aviso
+        if (pagina==getattr(self,'autos_hwnd',None)
+                and navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')==pagina):
+            navegacao.conferir_pagina(self,pagina)
+            arvore=self.identificar_arvore_superior_agora()
+            if arvore:
+                self.aguardar(.10)
+                aviso=buscar('pendencias',tempo=0,opcional=True)
+                if aviso is not None:
+                    return aviso
+                if self.identificar_arvore_superior_agora()==arvore:
+                    navegacao.conferir_pagina(self,pagina)
+                    self._reconsulta_curta=True
+                    self.log('[Reconsulta] Página e árvore disponíveis após busca curta. Reconfirmar CNJ.')
+                    return None
+        self.log('[Reconsulta] Aguardar pelo critério original.')
+        return buscar('pendencias',tempo=max(0,tempo-(time.monotonic()-inicio)),opcional=True)
+
     def localizar(self, chave, tempo=20, opcional=False, regiao=None):
+        pagina_reconsulta=getattr(self,'_pagina_reconsulta',None)
+        if (pagina_reconsulta and chave=='pendencias' and opcional
+                and tempo==TEMPO_BUSCA_PENDENCIAS_INTEGRADO
+                and getattr(self,'fase',None)=='verificar pendências'
+                and getattr(self,'acao_atual',None)=='peticoes'
+                and getattr(self,'tela_atual',None)=='digitalizacao'
+                and not getattr(self,'_exigir_reconferencia',False)
+                and 'transicao' not in getattr(self,'acoes_integradas',())):
+            return self.pendencias_reconsulta(pagina_reconsulta,tempo)
         if (chave=='pendencias' and opcional and tempo==TEMPO_BUSCA_PENDENCIAS_INTEGRADO
                 and getattr(self,'fase',None)=='verificar pendências'
                 and getattr(self,'acao_atual',None)=='juntada'
@@ -3489,8 +3521,17 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.limpar_para_proximo()
             inicio_consulta=time.monotonic()
             from tempos_consulta import medir
-            with medir(self.log,'Reconsulta Digitalização'):
-                self.carregar_processo(registro)
+            self._pagina_reconsulta=pagina if getattr(self,'acao_atual',None)=='peticoes' else None
+            self._reconsulta_curta=False
+            try:
+                with medir(self.log,'Reconsulta Digitalização'):
+                    self.carregar_processo(registro)
+                if self._reconsulta_curta:
+                    self.conferir_processo_recuperado(registro,autos=False)
+                    navegacao.conferir_pagina(self,pagina)
+            finally:
+                self._pagina_reconsulta=None
+                self._reconsulta_curta=False
             self.log(f'[Tempo] Primeira limpeza {inicio_consulta-inicio_limpeza:.3f}s | Segunda limpeza e consulta {time.monotonic()-inicio_consulta:.3f}s')
             if pendente:pendente['consulta_enviada']=True
         else:self.log('Mesmo processo já reconsultado após petições; aguardar a árvore sem limpar ou consultar novamente.')
@@ -3595,6 +3636,35 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(min(.25, max(0, limite - time.monotonic())))
         raise RuntimeError('A árvore não ficou disponível após F5. A etapa da decisão não foi iniciada; retiradas salvas foram mantidas.')
 
+    def conferir_antes_de_liberar(self,registro,contexto):
+        try:
+            return self.ha_pecas_sigilosas()
+        except LeituraInconclusiva as exc:
+            self.log('[Sigilo] Primeira conferência inconclusiva. '+str(exc))
+            if (contexto.get('reconsulta_sigilo') or getattr(self,'_origem_documentos',None)!='digitalizacao'
+                    or getattr(self,'registro_corrente',None) is not registro
+                    or getattr(self,'_juntada_pendente',None) or getattr(self,'_atualizacao_peticoes',None)
+                    or getattr(self,'_acao_gravacao_incerta',None)):
+                raise
+        contexto['reconsulta_sigilo']=True
+        inicio=time.monotonic()
+        self.log('[Sigilo] Reconsultar o mesmo processo uma vez. Sem repetir PDF, salvar ou liberar.')
+        try:
+            self.atualizar_digitalizacao(registro)
+            self.conferir_processo_recuperado(registro,autos=False)
+            self.ativar_autos()
+            self.tela_atual='autos'
+            resultado=self.ha_pecas_sigilosas()
+            self.log('[Sigilo] Após reconsulta. '+('Ausência confirmada.' if resultado is False else 'Liberação bloqueada.'))
+            return resultado
+        except principal.ParadaSolicitada:
+            raise
+        except LeituraInconclusiva as exc:
+            self.log('[Sigilo] Dúvida persistente. Liberação não enviada. '+str(exc))
+            raise
+        finally:
+            self.log(f'[Tempo] Reconsulta excepcional de sigilo em {time.monotonic()-inicio:.3f}s.')
+
     def confirmar_ausencia_documental(self,painel,regiao):
         import conferencia_documentos as cd
         try:
@@ -3609,6 +3679,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
         grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
         if grupo is None:
+            self.log('[Sigilo] Grupo não encontrado na primeira leitura. Repetir após estabilização.')
             resultado=self.confirmar_ausencia_documental(painel,regiao)
             if resultado is True:
                 self.log('Grupo sigiloso identificado na segunda leitura.')
@@ -3962,7 +4033,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         def liberacao_acao():
             # Mesmo com funções selecionadas concluídas, não liberar com peças
             # sigilosas residuais (inclusive de um tipo não selecionado).
-            restante=self.ha_pecas_sigilosas()
+            restante=self.conferir_antes_de_liberar(registro,contexto)
             if restante is not False:
                 raise BloqueioLiberacao('Liberação bloqueada: ainda há peças sigilosas ou a ausência não foi confirmada.')
             return self.liberar_pecas()
