@@ -220,10 +220,15 @@ class EditorConferido:
             estado.clear()
             estado['chave'] = chave
         def registrar(fase):
+            nonlocal marco
             if estado is not None:
+                agora = time.monotonic()
+                self.log(f'[Tempo observação] {fase} em {agora-marco:.3f}s')
+                marco = agora
                 estado['fase'] = fase
                 self.log('[Observação] ' + fase)
         self.consultar_processo(registro)
+        marco = time.monotonic()
         self.etapa('selecionar o processo conforme o fundo e conferir a caixa')
         self.selecionar_processo(registro)
         registrar('Processo selecionado e caixa conferida')

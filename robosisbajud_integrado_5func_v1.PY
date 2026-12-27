@@ -283,6 +283,44 @@ class ObservadorIntegrado(editor_observacao.EditorConferido, consulta_fluxo.Cons
         return atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid_saj',None),ancora=titulo,
             validar_clique=lambda caixa:observacao.janela_saj_no_ponto(caixa),pausa=pausa,antes=antes)
 
+    def aguardar_sumir(self, chave, tempo=20):
+        if (getattr(self, '_consulta_observacao', False) is not True
+                or chave not in ('obs_confirmacao', 'obs_titulo') or tempo != 20):
+            return super().aguardar_sumir(chave, tempo=tempo)
+        # Duas capturas distintas e foco validado. Se a tela ainda estiver
+        # mudando, preservar a espera convencional sem reenviar o clique.
+        inicio = time.monotonic()
+        for leitura in range(2):
+            self.verificar()
+            if self.localizar(chave, tempo=0, opcional=True) is not None:
+                break
+            if leitura == 0:
+                self.aguardar(.12)
+                continue
+            try:
+                self.janela_pesquisa_conferida()
+            except consulta_fluxo.ConsultaIndisponivel:
+                break
+            return
+        return super().aguardar_sumir(chave, tempo=max(0., tempo-(time.monotonic()-inicio)))
+
+    def nova_pesquisa(self):
+        if getattr(self, '_consulta_observacao', False) is not True:
+            return super().nova_pesquisa()
+        self.etapa('nova pesquisa e conferência do topo para o próximo processo')
+        self.clicar('obs_nova', pausa=.15)
+        inicio = time.monotonic()
+        try:
+            campo = self.campo_processo_rapido()
+        except observacao.ParadaSolicitada:
+            raise
+        except (RuntimeError, OSError):
+            campo = None
+        if campo is None:
+            self.aguardar(max(0., .85-(time.monotonic()-inicio)))
+            self.campo_processo()
+        self.log('Nova pesquisa preparada; campo Processo localizado por imagem.')
+
     def ler_ocr_consulta(self, imagem):
         return ler_arvore_com_ocr_windows(imagem, self.verificar, tempo=6)
 

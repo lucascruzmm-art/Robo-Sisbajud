@@ -2,5 +2,5 @@
 def pausa(motor,chave,anterior):
     if anterior!=1 or getattr(motor,'_consulta_observacao',False) is not True:
         return anterior
-    return {'obs_limpar':.2,'obs_confirmar':.3,'obs_editar':.25,
-            'obs_fechar':.35}.get(chave,anterior)
+    return {'obs_limpar':.08,'obs_confirmar':.12,'obs_editar':.1,
+            'obs_fechar':.15}.get(chave,anterior)
