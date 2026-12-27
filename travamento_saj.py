@@ -188,6 +188,16 @@ class Janela:
         os.startfile(self.atalho())
 
 
+def intervalo_sondagem(segundos):
+    """Pausa após a sonda do Windows. Não prolongar os limites de cada faixa."""
+    if segundos is None:
+        return 5.0
+    for limite, pausa in ((3, .25), (10, .5), (30, 1.), (180, 5.)):
+        if segundos < limite:
+            return min(pausa, limite - segundos)
+    return 0.
+
+
 class Vigia:
     def __init__(self, motor, registro, janela):
         self.motor, self.registro, self.j = motor, registro, janela
@@ -198,6 +208,7 @@ class Vigia:
         self.trava = threading.Lock()
         self.erro = ''
         self.desde = None
+        self.suspenso_em = None
 
     def identificar(self, janela, leitor=None):
         with self.trava:
@@ -235,16 +246,21 @@ class Vigia:
         return self.fim.is_set() or self.motor.parar.is_set()
 
     def observar(self, agora):
-        if not self.j.travada():
-            if self.ocupado.is_set():
-                self.motor.supervisor.espera_travamento += agora-self.desde
-                self.motor.log('SAJ voltou a responder. Retomando a etapa.')
-            self.desde = None
-            self.ocupado.clear()
+        travada = self.j.travada()
+        if self.incidente or self.parar():
             return
-        self.ocupado.set()
+        if not travada:
+            if self.desde is not None:
+                duracao = time.monotonic() - self.suspenso_em
+                self.motor.supervisor.espera_travamento += duracao
+                self.motor.log(f'SAJ voltou a responder. Retomando a etapa. [Tempo] Comandos suspensos por {duracao:.3f}s')
+                self.desde = self.suspenso_em = None
+                self.ocupado.clear()
+            return
         if self.desde is None:
             self.desde = agora
+            self.suspenso_em = time.monotonic()
+            self.ocupado.set()
             self.motor.log('SAJ sem resposta. Comandos suspensos.')
         elif agora-self.desde >= 180 and not self.parar():
             self.abandonar = True
@@ -327,8 +343,14 @@ class Vigia:
                     self.observar(agora)
                     if self.abandonar:
                         break
-                    proxima = agora + 5
-                self.fim.wait(.5)
+                    fim_sonda = time.monotonic()
+                    if self.desde is None:
+                        proxima = agora + intervalo_sondagem(None)
+                    else:
+                        proxima = fim_sonda + intervalo_sondagem(fim_sonda - self.desde)
+                # O catálogo continua sendo observado mesmo nos intervalos longos.
+                espera = max(0., proxima - time.monotonic()) if self.j.h else .5
+                self.fim.wait(min(.5, espera))
         except Exception as exc:
             self.erro = str(exc)
             self.abandonar = self.ocupado.is_set()
