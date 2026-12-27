@@ -1103,6 +1103,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.conferir_continuidade()
             motor.verificar = verificar
 
+    def ler_erro_visual(self, retangulo):
+        from PIL import ImageGrab
+        def verificar_parada():
+            if self.parar.is_set():
+                raise principal.ParadaSolicitada('Leitura de erro cancelada')
+        imagem = ImageGrab.grab(bbox=retangulo, all_screens=True)
+        linhas = ler_arvore_com_ocr_windows(imagem.resize((imagem.width*2, imagem.height*2)),
+                                            verificar_parada, tempo=6)
+        return ' '.join(linha['text'] for linha in linhas)
+
     def conferir_continuidade(self):
         travamento_saj.conferir()
         inicio = time.perf_counter()

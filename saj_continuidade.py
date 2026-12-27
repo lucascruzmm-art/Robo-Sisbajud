@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import time
 import unicodedata
+import catalogo_saj
+import travamento_saj
 
 
 def normalizar(texto):
@@ -197,7 +199,7 @@ class LeitorWindows:
         classe = normalizar(w.GetClassName(ativo))
         modal = bool(dono and not w.IsWindowEnabled(dono)) or classe in (
             '#32770', 'TMESSAGEFORM', 'TMESSAGEDLG', 'TERRORDIALOG')
-        if not modal:
+        if not modal and not catalogo_saj.candidato(titulo_ativo):
             return None
         textos, botoes = [], []
         def filho(hwnd, extra):
@@ -205,13 +207,17 @@ class LeitorWindows:
                 return
             texto = w.GetWindowText(hwnd).strip()
             classe_filho = normalizar(w.GetClassName(hwnd))
-            if 'BUTTON' in classe_filho:
+            if 'BUTTON' in classe_filho or (catalogo_saj.candidato(titulo_ativo) and classe_filho.endswith('BITBTN')):
                 botoes.append(Botao(int(hwnd), texto, bool(w.IsWindowEnabled(hwnd))))
             elif texto and not any(t in classe_filho for t in ('EDIT', 'MEMO', 'RICH', 'PASSWORD')):
                 textos.append(texto)  # Não registrar senhas/campos editáveis.
         w.EnumChildWindows(ativo, filho, None)
-        return Janela(int(ativo), pid, w.GetWindowText(ativo), '\n'.join(dict.fromkeys(textos)),
+        janela = Janela(int(ativo), pid, w.GetWindowText(ativo), '\n'.join(dict.fromkeys(textos)),
                       botoes, True, True, tuple(w.GetWindowRect(ativo)))
+
+        if catalogo_saj.candidato(janela.titulo):
+            travamento_saj.verificar_catalogo(self, janela)
+        return janela
 
     def dispensar(self, janela, botao):
         import win32gui as w
