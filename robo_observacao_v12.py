@@ -834,6 +834,7 @@ class Motor:
         )
 
     def garantir_pesquisar(self):
+        rapida = getattr(getattr(self, 'integrador', None), '_abrindo_para_observacao', False) is True
         limite = time.monotonic() + 20
 
         while time.monotonic() < limite:
@@ -841,7 +842,7 @@ class Motor:
 
             ativa = self.localizar(
                 'obs_pesquisar_ativa',
-                tempo=.4,
+                tempo=0 if rapida else .4,
                 opcional=True,
             )
 
@@ -855,7 +856,7 @@ class Motor:
 
             inativa = self.localizar(
                 'obs_pesquisar',
-                tempo=.4,
+                tempo=0 if rapida else .4,
                 opcional=True,
             )
 
@@ -868,7 +869,8 @@ class Motor:
                     int(inativa.left + inativa.width // 2),
                     int(inativa.top + inativa.height // 2),
                 )
-                self.aguardar(1)
+                if not rapida:
+                    self.aguardar(1)
 
                 ativa = self.localizar(
                     'obs_pesquisar_ativa', tempo=20

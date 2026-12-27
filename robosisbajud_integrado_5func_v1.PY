@@ -1155,8 +1155,22 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def preparar_documentos_na_digitalizacao(self,registro):
         """Adaptador: reutiliza árvore/cadeado/cadastro na página real da Digitalização."""
-        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
-        if pagina is None:raise RuntimeError('Digitalização não reconhecida para continuar as ações documentais.')
+        inicio = time.monotonic()
+        titulo = 'Digitalização de Peças Processuais'
+        pagina = navegacao.localizar_pagina(self, titulo)
+        if pagina is None:
+            # Uma oscilação após Salvar não exige repetir a consulta de imediato.
+            for espera in (.15, .30, .55):
+                self.aguardar(espera)
+                pagina = navegacao.localizar_pagina(self, titulo)
+                if pagina is not None:
+                    break
+            if pagina is None:
+                raise RuntimeError('Digitalização não reconhecida para continuar as ações documentais.')
+            self.conferir_processo_recuperado(registro, autos=False)
+            if navegacao.localizar_pagina(self, titulo) != pagina:
+                raise RuntimeError('A página mudou após a reconferência da Digitalização.')
+            self.log(f'[Tempo] Digitalização reconfirmada sem reconsulta em {time.monotonic()-inicio:.3f}s')
         navegacao.conferir_pagina(self,pagina)
         rotulo=self.localizar_rotulo_processo(tempo=3)
         if not self.saj_disponivel(rotulo):raise RuntimeError('Campo Processo da Digitalização não está disponível.')
@@ -1792,11 +1806,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
             return
         self.etapa('abrir Fluxo de Trabalho → Pesquisar')
         self.tela_atual = 'abrindo_fluxo'
+        inicio_acesso = time.monotonic()
         if getattr(self,'_abrindo_para_observacao',False):
             self.observador.clicar('obs_fluxo',pausa=.3)
         else:
             self.observador.clicar('obs_fluxo')
+        inicio_aba = time.monotonic()
         aba = self.observador.garantir_pesquisar()
+        self.log(f'[Tempos] Acesso ao Fluxo | localização e clique {inicio_aba-inicio_acesso:.3f}s | aba Pesquisar {time.monotonic()-inicio_aba:.3f}s')
         self.tela_atual = 'fluxo'
         return aba
 
